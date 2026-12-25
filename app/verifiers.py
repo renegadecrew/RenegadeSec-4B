@@ -243,7 +243,13 @@ def _undefined_sigma_selections(detection: dict) -> list[str]:
 
 EXCLUDE_RE = re.compile(r"\b(exclu\w*|except\w*|salvo|ignor\w*|omit\w*|without|sin|filtr\w*|filter\w*)\b", re.I)
 # Words that start a new request, so an earlier "excluding" no longer applies
-DETECT_RE = re.compile(r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|but|pero)\b", re.I)
+DETECT_RE = re.compile(r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|inclu\w*|but|pero)\b", re.I)
+# Text that the requested command line itself contains. Technique names and targets such as lsass are not:
+# a rule that filters out the word "Kerberoasting" can still detect the attack.
+LITERAL_RE = re.compile(
+    r"comsvcs\.dll|minidump|procdump|sekurlsa|rundll32(?:\.exe)?|mshta(?:\.exe)?|regsvr32(?:\.exe)?|schtasks|"
+    r"ntdsutil|ntds\.dit|lsadump::dcsync|hklm\\sam", re.I,
+)
 
 
 # "do not exclude X" asks for X
@@ -311,7 +317,8 @@ def _evaluate_condition(condition: str, names: list[str], active: str = "") -> b
         pattern = take()
         if pattern in "()" or not re.fullmatch(r"\d+|all|any", token, re.I):
             raise ValueError(f"unexpected '{token} of {pattern}'")
-        group = [n for n in names if pattern.lower() == "them" or fnmatch.fnmatchcase(n, pattern)]
+        # "them" leaves out the helpers whose name starts with an underscore
+        group = [n for n in names if (not n.startswith("_") if pattern.lower() == "them" else fnmatch.fnmatchcase(n, pattern))]
         if active not in group:
             return None
         # One true selection settles "1 of" and "any of"; "all of" also needs the rest
@@ -340,12 +347,11 @@ def _condition_error(detection: dict) -> str:
 def _asks_for(query: str, indicator: str) -> bool:
     """Whether the question names an indicator to detect it, not to exclude it."""
     query = NOT_EXCLUDE_RE.sub("detect", query)
-    mentions = list(re.finditer(rf"(?<!\w){re.escape(indicator)}(?!\w)", query, re.I))
-    for mention in mentions:
+    for mention in re.finditer(rf"(?<!\w){re.escape(indicator)}(?!\w)", query, re.I):
         exclusions = list(EXCLUDE_RE.finditer(query, 0, mention.start()))
-        if exclusions and not DETECT_RE.search(query, exclusions[-1].end(), mention.start()):
-            return False
-    return bool(mentions)
+        if not exclusions or DETECT_RE.search(query, exclusions[-1].end(), mention.start()):
+            return True
+    return False
 
 
 def _excluded_targets(detection: dict, query: str) -> list[str]:
@@ -370,13 +376,13 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
         field, values = next(iter(selection.items()))
         base, *modifiers = str(field).lower().split("|")
         values = values if isinstance(values, list) else [values]
-        if base != "commandline" or ("all" in modifiers and len(values) > 1):
+        # Other modifiers, such as cased or base64, change what the value matches
+        if base != "commandline" or not set(modifiers) <= {"contains", "all"} or ("all" in modifiers and len(values) > 1):
             continue
         for value in map(str, values):
             anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
             indicator = value.strip("*")  # quotes, spaces or a path make the filter narrower
-            known = any(pat.fullmatch(indicator) for pat, _ in INDICATOR_TO_ATTACK)
-            if anywhere and known and _asks_for(query, indicator) and value not in hits:
+            if anywhere and LITERAL_RE.fullmatch(indicator) and _asks_for(query, indicator) and value not in hits:
                 hits.append(value)
     return hits
 
@@ -457,7 +463,7 @@ def _mislabeled_ids(
         labels: list[tuple[int, int, str, frozenset[str]]] = []
         for n in names:
             prev = labels[-1] if labels else None
-            joined = prev and re.fullmatch(r"\s*[:/>-]\s*", line[prev[1]:n[0]])
+            joined = prev and re.fullmatch(r"\s*[:/>(-]\s*", line[prev[1]:n[0]])
             if joined and any(i.split(".")[0] in prev[3] for i in n[3]):
                 labels[-1] = (prev[0], n[1], n[2], n[3])
             else:
@@ -466,6 +472,13 @@ def _mislabeled_ids(
         def is_gap(start: int, end: int) -> bool:
             return start <= end and _PAIR_GAP.fullmatch(line, start, end) is not None
 
+        def has_name(start: int) -> bool:
+            """Whether a single name, not the end of a list of names, sits right before the ID: "NTDS: T1003.003"."""
+            for n, label in enumerate(labels):
+                if is_gap(label[1], start) and "," not in line[label[1]:start]:
+                    return not (n and _LIST_GAP.fullmatch(line, labels[n - 1][1], label[0]))
+            return False
+
         taken = {
             label for label in labels for i in ids
             if i[2] in label[3] and (is_gap(i[1], label[0]) or is_gap(label[1], i[0]))
@@ -473,11 +486,16 @@ def _mislabeled_ids(
         for k, (start, end, tid) in enumerate(ids):
             # Its own name, or its parent's: "T1003.005 - OS Credential Dumping: MS-CASH" is not wrong
             own = {tid, tid.split(".")[0]}
-            if any(own & label[3] and (is_gap(end, label[0]) or is_gap(label[1], start)) for label in labels):
+            # A name that already follows the same ID belongs to that pair, not to this one
+            used = {label for label in labels for i in ids[:k] if i[2] == tid and is_gap(i[1], label[0])}
+            if any(
+                own & label[3] and (is_gap(end, label[0]) or (label not in used and is_gap(label[1], start)))
+                for label in labels
+            ):
                 continue
             # "T1003.001 and T1003.002: LSASS Memory and ...": the order of the names is not certain
-            if (k and _LIST_GAP.fullmatch(line, ids[k - 1][1], start)) or (
-                k + 1 < len(ids) and _LIST_GAP.fullmatch(line, end, ids[k + 1][0])
+            if (k and _LIST_GAP.fullmatch(line, ids[k - 1][1], start) and not has_name(ids[k - 1][0])) or (
+                k + 1 < len(ids) and _LIST_GAP.fullmatch(line, end, ids[k + 1][0]) and not has_name(start)
             ):
                 continue
             opens_line = not re.search(r"\w", line[:start])

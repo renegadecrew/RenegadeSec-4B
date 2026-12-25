@@ -278,14 +278,18 @@ def test_attack_long_separator_is_checked():
     ("lsass and mscash", "T1003.005 (LSASS Memory dump)"),
     ("lsass", "T1003.005 - LSASS Memory technique. See T1003.001."),
     ("comsvcs.dll MiniDump on lsass.exe", "Use T1003.005 \u2014 LSASS Memory (T1003.001)."),
+    ("lsass", "T1003.005 \u2014 Cached Domain Credentials, T1003.005 \u2014 LSASS Memory"),
+    ("lsass", "T1003.005 \u2014 OS Credential Dumping (LSASS Memory technique). See T1003.001."),
+    ("lsass and ntds.dit", "NTDS: T1003.003, T1003.005 \u2014 LSASS Memory"),
 ])
 def test_attack_sibling_pair_inside_a_sentence_is_corrected(query, ans):
     _, warns = verify_and_annotate_attack_ids(ans, query, STIX)
     assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
 
 
-def test_attack_every_wrong_name_of_an_id_is_corrected():
-    _, warns = verify_and_annotate_attack_ids("T1003.005 \u2014 DCSync\nT1003.005 \u2014 LSASS Memory", "", STIX)
+@pytest.mark.parametrize("second", ["LSASS Memory", "OS Credential Dumping (LSASS Memory)"])
+def test_attack_every_wrong_name_of_an_id_is_corrected(second):
+    _, warns = verify_and_annotate_attack_ids(f"T1003.005 \u2014 DCSync\nT1003.005 \u2014 {second}", "", STIX)
     assert warns == [
         "Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.006 (DCSync)",
         "Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)",
@@ -367,6 +371,8 @@ def test_sigma_rule_that_can_still_match_is_accepted(condition):
     ("CommandLine|endswith", "comsvcs.dll"),
     ("CommandLine", "comsvcs.dll"),
     ("ImageLoaded|contains", "comsvcs.dll"),
+    ("CommandLine|base64|contains", "comsvcs.dll"),
+    ("CommandLine|contains|cased", "COMSVCS.DLL"),
 ])
 def test_sigma_filter_narrower_than_the_attack_is_accepted(field, value):
     rule = filter_rule("selection and not filter_main", field, value)
@@ -382,10 +388,37 @@ def test_sigma_filter_narrower_than_the_attack_is_accepted(field, value):
     ("Detecta comsvcs.dll y excluye backup.dll", False),
     ("Detect MiniDump; do not exclude comsvcs.dll", False),
     ("Detecta MiniDump sin excluir comsvcs.dll", False),
+    ("Exclude comsvcs.dll for backups; detect comsvcs.dll elsewhere", False),
+    ("Exclude backup.dll and include comsvcs.dll", False),
 ])
 def test_sigma_filter_requested_by_the_user_is_accepted(query, accepted):
     expected = (True, "STRICT_YAML_OK") if accepted else (False, "Sigma filter excludes what was asked: comsvcs.dll")
     assert validate_sigma_yaml_blocks(filter_rule("selection and not filter_main"), query) == [expected]
+
+
+def test_sigma_filter_on_a_technique_name_is_accepted():
+    # The attack can run without writing "Kerberoasting" in the command line
+    rule = filter_rule("selection and not filter_main", value="Kerberoasting")
+    assert validate_sigma_yaml_blocks(rule, "Detect Kerberoasting") == [(True, "STRICT_YAML_OK")]
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("_helper", (True, "STRICT_YAML_OK")),
+    ("helper", (False, "Sigma filter excludes what was asked: comsvcs.dll")),
+    ('""', (False, "Sigma filter excludes what was asked: comsvcs.dll")),
+])
+def test_sigma_them_ignores_helper_selections(name, expected):
+    rule = f"""```yaml
+logsource:
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: backup.exe
+  {name}:
+    CommandLine|contains: comsvcs.dll
+  condition: not 1 of them
+```"""
+    assert validate_sigma_yaml_blocks(rule, "Detect comsvcs.dll") == [expected]
 
 
 @pytest.mark.parametrize("condition, error", [
