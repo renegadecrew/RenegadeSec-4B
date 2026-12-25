@@ -41,7 +41,7 @@ tags:
 **RenegadeSec-4B v1.0** is a bilingual (English & Spanish) security assistant for **Detection Engineering, Cyber Threat Intelligence (CTI), and AppSec**, built by **RenegadeCrew** ([`DevCop95`](https://github.com/DevCop95)). It has two parts:
 
 - **The model writes.** It is a LoRA fine-tune of `Qwen/Qwen3.5-4B`.
-- **Rules check.** The [chat app](./app/renegadesec_chat.py) compares the ATT&CK IDs of every answer with the official catalog and checks the structure of its Sigma rules. This is [code](./app/verifiers.py), not the model: the same answer with the same catalog always gives the same result.
+- **Rules check.** The [chat app](./app/renegadesec_chat.py) compares the ATT&CK IDs of every answer with the official catalog and checks the structure of its Sigma rules. This is [code](./app/verifiers.py), not the model: the same question, answer and catalog always give the same result.
 
 The rules run only in the chat app. With Ollama or `transformers`, the answers of the model are not checked. `STRUCTURE OK` means that a Sigma rule is well formed, not that it detects the attack.
 
