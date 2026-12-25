@@ -114,13 +114,13 @@ def test_attack_id_supported_by_the_question_is_not_corrected(query, ans):
 ])
 def test_attack_wrong_label_is_corrected_even_if_both_ids_are_expected(query, ans):
     _, warns = verify_and_annotate_attack_ids(ans, query, BUILTIN_ATTACK)
-    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
+    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
 
 
 def test_attack_scattered_words_are_not_the_official_name():
     ans = "T1003.005 steals credentials from lsass with minidump. Cached copies stay in the domain store."
     _, warns = verify_and_annotate_attack_ids(ans, "comsvcs.dll MiniDump on lsass.exe", BUILTIN_ATTACK)
-    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
+    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
 
 
 @pytest.mark.parametrize("ans", [
@@ -236,14 +236,21 @@ def test_attack_correct_or_uncertain_pair_is_not_corrected(query, ans):
     assert verify_and_annotate_attack_ids(ans, query, STIX) == (ans, [])
 
 
-@pytest.mark.parametrize("attack_map, suffix, source", [
+@pytest.mark.parametrize("attack_map, note, source", [
     (BUILTIN_ATTACK, " (offline fallback list)", "Correction from the local ATT&CK list"),
     (STIX, "", "Verified STIX correction"),
 ])
-def test_attack_correction_names_its_source(attack_map, suffix, source):
-    annotated, warns = verify_and_annotate_attack_ids("T9999 \u2014 LSASS Memory", "", attack_map)
-    assert warns == [f"Mismatch: T9999 -> corrected to T1003.001 (LSASS Memory){suffix}"]
-    assert f"- **{source}:** `T9999` is not *LSASS Memory*; the correct official ID for *LSASS Memory* is **`T1003.001`**" in annotated
+@pytest.mark.parametrize("ans, query, cited, is_a", [
+    ("T9999 \u2014 LSASS Memory", "", "T9999", "is not *LSASS Memory*"),
+    ("T1003.005 \u2014 LSASS Memory", "", "T1003.005 (Cached Domain Credentials)", "is officially *Cached Domain Credentials* (`credential-access`)"),
+    ("Use T1003.005.", "lsass", "T1003.005 (Cached Domain Credentials)", "is officially *Cached Domain Credentials* (`credential-access`)"),
+])
+def test_attack_correction_names_its_source(ans, query, cited, is_a, attack_map, note, source):
+    assert verify_and_annotate_attack_ids(ans, query, attack_map) == (
+        f"{ans}\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n- **{source}:** `{cited.split(' ')[0]}` {is_a}; "
+        "the correct official ID for *LSASS Memory* is **`T1003.001`** (`credential-access`).",
+        [f"Mismatch: {cited} -> corrected to T1003.001 (LSASS Memory){note}"],
+    )
 
 
 def test_attack_look_alike_letters_do_not_break_the_check():
@@ -263,7 +270,7 @@ def test_attack_long_separator_is_checked_quickly():
     without_parent = {k: v for k, v in BUILTIN_ATTACK.items() if k != "T1003"}
     start = time.perf_counter()
     _, warns = verify_and_annotate_attack_ids("T1003.002 " + "-" * 20000 + "x", "lsass", without_parent)
-    assert warns == ["Mismatch: T1003.002 (Security Account Manager) -> corrected to T1003.001 (LSASS Memory)"]
+    assert warns == ["Mismatch: T1003.002 (Security Account Manager) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
     assert time.perf_counter() - start < 2
 
 

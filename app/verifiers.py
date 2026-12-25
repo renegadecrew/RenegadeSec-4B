@@ -483,6 +483,8 @@ def verify_and_annotate_attack_ids(
     mislabeled = _mislabeled_ids(plain, attack_map)
     # The built-in fallback is a small subset: without the full STIX map, "not listed" does not mean "does not exist"
     has_full_map = len(attack_map) > len(BUILTIN_ATTACK)
+    source = "Verified STIX correction" if has_full_map else "Correction from the local ATT&CK list"
+    note = "" if has_full_map else " (offline fallback list)"
     for tid in cited_ids:
         if tid in mislabeled:
             real_ids = mislabeled[tid][1]
@@ -493,19 +495,14 @@ def verify_and_annotate_attack_ids(
                 f"`{tid}` is officially *{attack_map[tid][0]}* (`{attack_map[tid][1]}`)"
                 if known else f"`{tid}` is not *{label}*"
             )
-            # The name is in the list, so the correct ID is known even if the cited one cannot be looked up
-            offline = not known and not has_full_map
-            source = "Correction from the local ATT&CK list" if offline else "Verified STIX correction"
-            warnings.append(
-                f"Mismatch: {tid}{known} -> corrected to {real} ({label})" + (" (offline fallback list)" if offline else "")
-            )
+            warnings.append(f"Mismatch: {tid}{known} -> corrected to {real} ({label}){note}")
             corrections.append(
                 f"- **{source}:** {is_a}; the correct official ID for *{label}* is **`{real}`** (`{label_tac}`)."
             )
             continue
         if tid not in attack_map:
             if not has_full_map:
-                warnings.append(f"Unverified ATT&CK ID {tid} (offline fallback list)")
+                warnings.append(f"Unverified ATT&CK ID {tid}{note}")
                 continue
             warnings.append(f"Unknown ATT&CK ID {tid}")
             corrections.append(f"- `{tid}` does not exist in MITRE ATT&CK Enterprise STIX.")
@@ -520,9 +517,9 @@ def verify_and_annotate_attack_ids(
             # Trust an ID that is cited next to the expected one
             if exp_id not in cited_ids:
                 exp_name, exp_tac = attack_map[exp_id]
-                warnings.append(f"Mismatch: {tid} ({official_name}) -> corrected to {exp_id} ({exp_name})")
+                warnings.append(f"Mismatch: {tid} ({official_name}) -> corrected to {exp_id} ({exp_name}){note}")
                 corrections.append(
-                    f"- **Verified STIX correction:** `{tid}` is officially *{official_name}* (`{official_tac}`); "
+                    f"- **{source}:** `{tid}` is officially *{official_name}* (`{official_tac}`); "
                     f"the correct official ID for *{exp_name}* is **`{exp_id}`** (`{exp_tac}`)."
                 )
 

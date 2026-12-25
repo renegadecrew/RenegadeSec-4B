@@ -116,7 +116,7 @@ pip install transformers peft accelerate gradio pyyaml
 python app/renegadesec_chat.py
 ```
 
-Verify the deterministic ATT&CK STIX, strict Sigma YAML (`StrictNoDupLoader`), and offline PowerShell UTF-16LE decoder unit tests locally (`98/98` passing):
+Verify the deterministic ATT&CK STIX, strict Sigma YAML (`StrictNoDupLoader`), and offline PowerShell UTF-16LE decoder unit tests locally (`102/102` passing):
 
 ```bash
 pip install pytest pyyaml
