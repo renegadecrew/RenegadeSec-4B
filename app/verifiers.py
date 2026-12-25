@@ -671,3 +671,26 @@ def verify_and_annotate_attack_ids(
         annotated = answer + "\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n" + "\n".join(corrections)
         return annotated, warnings
     return answer, warnings
+
+
+def stix_badge(answer: str, query: str, warnings: list[str], attack_map: dict[str, tuple[str, str]]) -> str:
+    """
+    Result of the ATT&CK check as shown in the audit line of the chat. `answer` is the text of the model and
+    `warnings` what verify_and_annotate_attack_ids returned for it.
+    "OK" needs every ID to be supported: its official name is in the answer, or the question has an indicator of it.
+    """
+    cited = sorted({m.upper() for m in TID_RE.findall(answer)})
+    if not cited:
+        return " | STIX check: NO ATT&CK ID"
+    plain = re.sub(r"[*`]", "", answer)
+    asked = {tid for pat, tids in INDICATOR_TO_ATTACK if pat.search(query) for tid in tids}
+    corrected = [w for w in warnings if not w.startswith("Unverified")]
+    unverified = [w for w in warnings if w.startswith("Unverified")]
+    for tid in cited:
+        if tid not in attack_map or tid in asked or any(re.search(rf"\b{re.escape(tid)}\b", w) for w in corrected):
+            continue
+        name = attack_map[tid][0]
+        if not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", plain, re.I):
+            unverified.append(f"{tid} is officially {name}")
+    parts = [f"{kind}({'; '.join(found)})" for kind, found in (("CORRECTED", corrected), ("UNVERIFIED", unverified)) if found]
+    return " | STIX check: " + (", ".join(parts) or "OK")

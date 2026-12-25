@@ -10,6 +10,7 @@ from verifiers import (
     BUILTIN_ATTACK,
     safe_decode_ps_enc,
     sigma_badge,
+    stix_badge,
     suggest_attack_candidates,
     validate_sigma_yaml_blocks,
     verify_and_annotate_attack_ids,
@@ -474,3 +475,29 @@ def test_sigma_selection_named_like_a_yaml_boolean():
 def test_sigma_condition_without_text_or_match_is_rejected(condition, expected):
     rule = f"```yaml\nlogsource:\n  product: windows\ndetection:\n  selection:\n    Image: a\n  condition: {condition}\n```"
     assert validate_sigma_yaml_blocks(rule) == [(False, expected)]
+
+
+@pytest.mark.parametrize("query, ans, expected", [
+    ("", "**T1003.001 \u2014 OS Credential Dumping: LSASS Memory**", "OK"),
+    ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1003.001", "OK"),
+    ("What is CVE-2025-5777?", "[CVE-2025-5777] is an OOB memory read.", "NO ATT&CK ID"),
+    ("", "T1110 \u2014 LSASS Memory", "CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory))"),
+    # Real answers with a wrong ID and an invented or extended name
+    ("What is the exact MITRE ATT&CK ID for NTDS?", "**T1543.002 \u2014 Domain Controller OS Credential Dumping: NTDS**",
+     "UNVERIFIED(T1543.002 is officially Systemd Service)"),
+    ("", "**T1558.003 \u2014 Domain Controller Object Dumping** (covers NTDS/SAM/DCSync).",
+     "UNVERIFIED(T1558.003 is officially Kerberoasting)"),
+    ("", "T1003.006 \u2014 OS Credential Dumping", "UNVERIFIED(T1003.006 is officially DCSync)"),
+    ("", "T1110 \u2014 LSASS Memory. T1021.004 too.",
+     "CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory)), UNVERIFIED(T1021.004 is officially SSH)"),
+])
+def test_stix_badge_says_ok_only_if_every_id_is_supported(query, ans, expected):
+    _, warns = verify_and_annotate_attack_ids(ans, query, STIX)
+    assert stix_badge(ans, query, warns, STIX) == f" | STIX check: {expected}"
+
+
+def test_stix_badge_does_not_call_an_unlisted_id_corrected():
+    _, warns = verify_and_annotate_attack_ids("T1110 \u2014 Brute Force", "", BUILTIN_ATTACK)
+    assert stix_badge("T1110 \u2014 Brute Force", "", warns, BUILTIN_ATTACK) == (
+        " | STIX check: UNVERIFIED(Unverified ATT&CK ID T1110 (offline fallback list))"
+    )
