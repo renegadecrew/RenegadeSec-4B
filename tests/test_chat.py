@@ -76,6 +76,10 @@ def test_chat_audit_line(ask, query, answer, audit):
     # The block is closed: the third fence is only text of the command
     ("T1110 \u2014 LSASS Memory\n```powershell\nWrite-Output '```'\n```", "T1110 \u2014 LSASS Memory\n```powershell\nWrite-Output '```'\n```", ""),
     ("````\nT1110 \u2014 LSASS Memory\n```", "````\nT1110 \u2014 LSASS Memory\n```\n````", ""),
+    # A fence followed by text does not close the block
+    ("```\nT1110 \u2014 LSASS Memory\n```not-a-close\n```", "```\nT1110 \u2014 LSASS Memory\n```not-a-close\n```", ""),
+    # The end of a quote closes its block: another fence would open a new one
+    ("> ```yaml\n> T1110 \u2014 LSASS Memory", "> ```yaml\n> T1110 \u2014 LSASS Memory", ""),
 ])
 def test_chat_correction_is_shown_outside_a_cut_code_block(ask, answer, shown, sigma):
     history, audit = ask("Map techniques.", answer)
