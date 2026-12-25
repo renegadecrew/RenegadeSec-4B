@@ -300,6 +300,7 @@ def test_attack_long_separator_is_checked():
     ("lsass", "T1003.005 \u2014 OS Credential Dumping (LSASS Memory technique). See T1003.001."),
     ("lsass and ntds.dit", "NTDS: T1003.003, T1003.005 \u2014 LSASS Memory"),
     ("", "NTDS technique: T1003.003, T1003.005 \u2014 LSASS Memory"),
+    ("lsass and mscash", "T1003.005 \u2014 OS Credential Dumping LSASS Memory technique. See T1003.001."),
     ("lsass and mscash", "OS Credential Dumping: T1003.005 \u2014 LSASS Memory technique. See T1003.001."),
     ("lsass", "| T1003.005 | OS Credential Dumping | LSASS Memory |"),
     ("", "OS Credential Dumping (NTDS): T1003.003 and T1003.005 (LSASS Memory)"),
@@ -384,9 +385,9 @@ def filter_rule(condition, field="CommandLine|contains", value="comsvcs.dll"):
     "(selection and not filter_main) or (selection_b and not filter_main)",
     "[selection and not filter_main, selection_b and not 1 of filter_*]",
 ])
-def test_sigma_filter_that_discards_the_requested_attack_is_rejected(condition):
+def test_sigma_filter_that_discards_text_of_the_question_is_reported(condition):
     assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [
-        (False, "Sigma filter excludes what was asked: comsvcs.dll")
+        (True, "filter discards command lines with: comsvcs.dll")
     ]
 
 
@@ -399,7 +400,7 @@ def test_sigma_filter_that_discards_the_requested_attack_is_rejected(condition):
     "selection and not all of filter_*",
     "selection and not not filter_main",
 ])
-def test_sigma_rule_that_can_still_match_is_accepted(condition):
+def test_sigma_rule_that_can_still_match_has_no_note(condition):
     assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
 
 
@@ -414,47 +415,28 @@ def test_sigma_rule_that_can_still_match_is_accepted(condition):
     ("CommandLine|base64|contains", "comsvcs.dll"),
     ("CommandLine|contains|cased", "COMSVCS.DLL"),
 ])
-def test_sigma_filter_narrower_than_the_attack_is_accepted(field, value):
+def test_sigma_filter_narrower_than_the_text_has_no_note(field, value):
     rule = filter_rule("selection and not filter_main", field, value)
     assert validate_sigma_yaml_blocks(rule, "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
 
 
-@pytest.mark.parametrize("query, accepted", [
-    ("", True),
-    ("Detecta volcados de memoria", True),
-    ("Detecta MiniDump, excluyendo comsvcs.dll", True),
-    ("Detect MiniDump but exclude backup.dll and comsvcs.dll", True),
-    ("Excluye backup.dll y detecta comsvcs.dll", False),
-    ("Detecta comsvcs.dll y excluye backup.dll", False),
-    ("Detect MiniDump; do not exclude comsvcs.dll", False),
-    ("Detecta MiniDump sin excluir comsvcs.dll", False),
-    ("Exclude comsvcs.dll for backups; detect comsvcs.dll elsewhere", False),
-    ("Exclude backup.dll and include comsvcs.dll", False),
-    ("Detect MiniDump; exclude commands including comsvcs.dll", True),
-    ("Detect MiniDump; exclude commands that include comsvcs.dll", True),
-    ("Detect activity excluding benign parent processes, with coverage for comsvcs.dll", False),
+@pytest.mark.parametrize("query, noted", [
+    ("", False),
+    ("Detecta volcados de memoria", False),
+    ("Detect comsvcs.dll2", False),
+    # The note is the same whatever the user wants: the code does not guess it
+    ("Detect COMSVCS.DLL", True),
+    ("Detect MiniDump but not comsvcs.dll", True),
 ])
-def test_sigma_filter_requested_by_the_user_is_accepted(query, accepted):
-    expected = (True, "STRICT_YAML_OK") if accepted else (False, "Sigma filter excludes what was asked: comsvcs.dll")
-    assert validate_sigma_yaml_blocks(filter_rule("selection and not filter_main"), query) == [expected]
-
-
-def test_sigma_filter_on_a_technique_name_is_accepted():
-    # The attack can run without writing "Kerberoasting" in the command line
-    rule = filter_rule("selection and not filter_main", value="Kerberoasting")
-    assert validate_sigma_yaml_blocks(rule, "Detect Kerberoasting") == [(True, "STRICT_YAML_OK")]
-
-
-def test_sigma_filter_is_accepted_if_the_target_is_in_another_field():
-    # The image load can still be detected if the command line does not name the file
-    rule = filter_rule("selection and not filter_main").replace("CommandLine|contains: MiniDump", "ImageLoaded|endswith: comsvcs.dll")
-    assert validate_sigma_yaml_blocks(rule, "Detect ImageLoaded comsvcs.dll") == [(True, "STRICT_YAML_OK")]
+def test_sigma_note_only_depends_on_the_text_of_the_question(query, noted):
+    message = "filter discards command lines with: comsvcs.dll" if noted else "STRICT_YAML_OK"
+    assert validate_sigma_yaml_blocks(filter_rule("selection and not filter_main"), query) == [(True, message)]
 
 
 @pytest.mark.parametrize("name, expected", [
     ("_helper", (True, "STRICT_YAML_OK")),
-    ("helper", (False, "Sigma filter excludes what was asked: comsvcs.dll")),
-    ('""', (False, "Sigma filter excludes what was asked: comsvcs.dll")),
+    ("helper", (True, "filter discards command lines with: comsvcs.dll")),
+    ('""', (True, "filter discards command lines with: comsvcs.dll")),
 ])
 def test_sigma_them_ignores_helper_selections(name, expected):
     rule = f"""```yaml
@@ -487,9 +469,10 @@ def test_sigma_malformed_condition_is_rejected(condition, error):
 
 def test_sigma_badge_uses_the_question():
     rule = filter_rule("selection and not filter_main")
-    assert sigma_badge(rule, "Detecta comsvcs.dll") == " | Sigma YAML: WARN(Sigma filter excludes what was asked: comsvcs.dll)"
+    assert sigma_badge(rule, "Detecta comsvcs.dll") == " | Sigma YAML: STRUCTURE OK (filter discards command lines with: comsvcs.dll)"
     assert sigma_badge(rule, "") == " | Sigma YAML: STRUCTURE OK"
     assert sigma_badge("No rule here", "Detecta comsvcs.dll") == ""
+    assert sigma_badge(filter_rule("selection and"), "") == " | Sigma YAML: WARN(Sigma condition is malformed: unexpected end)"
 
 
 def test_sigma_selection_named_like_a_yaml_boolean():

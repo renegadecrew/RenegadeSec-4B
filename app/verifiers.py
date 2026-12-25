@@ -241,25 +241,6 @@ def _undefined_sigma_selections(detection: dict) -> list[str]:
     return missing
 
 
-EXCLUDE_RE = re.compile(r"\b(exclu\w*|except\w*|salvo|ignor\w*|omit\w*|without|sin|filtr\w*|filter\w*)\b", re.I)
-# Words that start a new request, so an earlier "excluding" no longer applies
-# ("exclude commands including X" is still one exclusion, but "and include X" is a new request)
-DETECT_RE = re.compile(
-    r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|cover\w*|cubr\w*|cobertura|but|pero|"
-    r"(?:and|y|e|also|tambi[e\u00e9]n)\s+inclu(?:de|ye|ya|ir))\b", re.I,
-)
-# Text that the requested command line itself contains. Technique names and targets such as lsass are not:
-# a rule that filters out the word "Kerberoasting" can still detect the attack.
-LITERAL_RE = re.compile(
-    r"comsvcs\.dll|minidump|procdump|sekurlsa|rundll32(?:\.exe)?|mshta(?:\.exe)?|regsvr32(?:\.exe)?|schtasks|"
-    r"ntdsutil|ntds\.dit|lsadump::dcsync|hklm\\sam", re.I,
-)
-
-
-# "do not exclude X" asks for X
-NOT_EXCLUDE_RE = re.compile(r"\b(?:not|don['\u2019]t|never|no|sin|without)\s+(?:exclu|omit|ignor|filt)\w*", re.I)
-
-
 def _evaluate_condition(condition: str, names: list[str], active: str = "") -> bool | None:
     """
     Value of a Sigma condition for an event in which the selection `active` is true.
@@ -348,56 +329,21 @@ def _condition_error(detection: dict) -> str:
     return ""
 
 
-def _asks_for(query: str, indicator: str) -> bool:
-    """Whether the question names an indicator to detect it, not to exclude it."""
-    query = NOT_EXCLUDE_RE.sub("detect", query)
-    for mention in re.finditer(rf"(?<!\w){re.escape(indicator)}(?!\w)", query, re.I):
-        exclusions = list(EXCLUDE_RE.finditer(query, 0, mention.start()))
-        if not exclusions or DETECT_RE.search(query, exclusions[-1].end(), mention.start()):
-            return True
-    return False
-
-
-def _other_field_values(detection: dict) -> str:
-    """Text of every value that the rule looks for in a field other than CommandLine, in lower case."""
-    found: list[str] = []
-
-    def walk(node: object, field: str) -> None:
-        if isinstance(node, dict):
-            for key, value in node.items():
-                walk(value, str(key).lower().split("|")[0])
-        elif isinstance(node, list):
-            for value in node:
-                walk(value, field)
-        elif field not in ("", "commandline"):
-            found.append(str(node).lower())
-
-    for name, selection in detection.items():
-        if name not in ("condition", "timeframe"):
-            walk(selection, "")
-    return "\n".join(found)
-
-
-def _excluded_targets(detection: dict, query: str) -> list[str]:
+def _discarded_text(detection: dict, query: str) -> list[str]:
     """
-    Attack indicators named in the question that a command-line filter of the rule discards on its own.
-    Filters on Image and similar fields are left out: rules for renamed binaries exclude the real one on purpose.
+    Text of the question that the rule can never match in a command line, because a filter discards it.
+    It is a fact about the rule. Whether that is what the user wanted is for the user to say.
     """
-    conditions = detection["condition"]
+    conditions = detection["condition"] if isinstance(detection["condition"], list) else [detection["condition"]]
     names = [str(k) for k in detection if k not in ("condition", "timeframe")]
-    # A rule that looks for ImageLoaded: comsvcs.dll still matches if the command line does not name the file
-    elsewhere = _other_field_values(detection)
-    hits: list[str] = []
+    found: list[str] = []
     for name in names:
         selection = detection.get(name)
-        # With several fields the filter is narrower than the indicator, e.g. one known parent process
+        # With several fields the filter is narrower than its text, e.g. one known parent process
         if not isinstance(selection, dict) or len(selection) != 1:
             continue
         # Several conditions are alternatives: one that can still match is enough
-        if any(
-            _evaluate_condition(c, names, name) is not False
-            for c in (conditions if isinstance(conditions, list) else [conditions])
-        ):
+        if any(_evaluate_condition(c, names, name) is not False for c in conditions):
             continue
         field, values = next(iter(selection.items()))
         base, *modifiers = str(field).lower().split("|")
@@ -406,19 +352,17 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
         if base != "commandline" or not set(modifiers) <= {"contains", "all"} or ("all" in modifiers and len(values) > 1):
             continue
         for value in map(str, values):
+            text = value.strip("*")
             anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
-            indicator = value.strip("*")  # quotes, spaces or a path make the filter narrower
-            if not anywhere or not LITERAL_RE.fullmatch(indicator) or indicator.lower() in elsewhere:
-                continue
-            if _asks_for(query, indicator) and value not in hits:
-                hits.append(value)
-    return hits
+            if anywhere and text and text not in found and re.search(rf"(?<!\w){re.escape(text)}(?!\w)", query, re.I):
+                found.append(text)
+    return found
 
 
 def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, str]]:
     """
     Validate every fenced YAML block in an assistant reply using StrictNoDupLoader.
-    With the user's question, also reject rules whose filter discards what they were asked to detect.
+    With the user's question, a valid rule also says which text of the question its filters discard.
     """
     results: list[tuple[bool, str]] = []
     for m in YAML_BLOCK_RE.finditer(text):
@@ -433,8 +377,8 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
                 results.append((False, f"Sigma condition uses undefined selection(s): {', '.join(missing)}"))
             elif error := _condition_error(parsed["detection"]):
                 results.append((False, f"Sigma condition is malformed: {error}"))
-            elif excluded := _excluded_targets(parsed["detection"], query):
-                results.append((False, f"Sigma filter excludes what was asked: {', '.join(excluded)}"))
+            elif discarded := _discarded_text(parsed["detection"], query):
+                results.append((True, f"filter discards command lines with: {', '.join(discarded)}"))
             else:
                 results.append((True, "STRICT_YAML_OK"))
         except Exception as e:
@@ -448,7 +392,11 @@ def sigma_badge(answer: str, query: str) -> str:
     The check covers the structure of the rule, not whether it detects the attack.
     """
     checks = validate_sigma_yaml_blocks(answer, query)
-    return " | Sigma YAML: " + ", ".join("STRUCTURE OK" if ok else f"WARN({msg})" for ok, msg in checks) if checks else ""
+    shown = [
+        f"WARN({msg})" if not ok else "STRUCTURE OK" if msg == "STRICT_YAML_OK" else f"STRUCTURE OK ({msg})"
+        for ok, msg in checks
+    ]
+    return " | Sigma YAML: " + ", ".join(shown) if shown else ""
 
 
 @functools.lru_cache(maxsize=4)
@@ -569,7 +517,7 @@ def _mislabeled_ids(
             prev = labels[-1] if labels else None
             if word := _TECHNIQUE_BEFORE.search(line, prev[1] if prev else 0, start):
                 start = word.start()
-            joined = prev and re.fullmatch(r"\s*[^\w\s,;.)]+\s*", line[prev[1]:start])
+            joined = prev and re.fullmatch(r"\s*[^\w\s,;.)]*\s*", line[prev[1]:start])
             if joined and any(i.split(".")[0] in prev[3] for i in real_ids):
                 start = labels.pop()[0]
                 if line.count("(", start, end) > line.count(")", start, end) and (close := re.compile(r"\s*\)").match(line, end)):

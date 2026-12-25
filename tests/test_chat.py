@@ -22,6 +22,13 @@ detection:
 ```"""
 
 
+CORRECTION = (
+    "\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n- **Verified STIX correction:** "
+    "`T1110` is officially *Brute Force* (`credential-access`); "
+    "the correct official ID for *LSASS Memory* is **`T1003.001`** (`credential-access`)."
+)
+
+
 @pytest.fixture
 def ask(monkeypatch):
     """Sends a message with the settings of the page and returns (history, audit line) for a fixed model answer."""
@@ -53,15 +60,10 @@ def ask(monkeypatch):
     ("Map techniques.", "[T1003.001] LSASS Memory", "Citations: ['T1003.001'] | STIX check: OK"),
     ("Hello", "Hi.", "Citations: none | STIX check: NO ATT&CK ID"),
     ("Detect comsvcs.dll", RULE,
-     "Citations: none | STIX check: NO ATT&CK ID | Sigma YAML: WARN(Sigma filter excludes what was asked: comsvcs.dll)"),
+     "Citations: none | STIX check: NO ATT&CK ID | Sigma YAML: STRUCTURE OK (filter discards command lines with: comsvcs.dll)"),
 ])
 def test_chat_audit_line(ask, query, answer, audit):
     history, shown = ask(query, answer)
     assert shown == audit
-    assert history[0] == {"role": "user", "content": query}
-    assert history[1]["content"].startswith(answer)
-
-
-def test_chat_shows_the_correction_under_the_answer(ask):
-    history, _ = ask("Map techniques.", "T1110 \u2014 LSASS Memory")
-    assert "the correct official ID for *LSASS Memory* is **`T1003.001`**" in history[1]["content"]
+    note = CORRECTION if "CORRECTED" in audit else ""
+    assert history == [{"role": "user", "content": query}, {"role": "assistant", "content": answer + note}]
