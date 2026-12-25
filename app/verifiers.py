@@ -437,7 +437,80 @@ def _name_index(entries: tuple[tuple[str, str], ...]) -> tuple[dict[str, frozens
 # "T1059.001 != DCSync" denies the pair instead of stating it
 _PAIR_GAP = re.compile(r"(?:(?!!=|=/=|<>)[^\w\n.;)\u2260])*")
 _LIST_GAP = re.compile(r"\s*(?:[,/&]|and|or|y|e|o)\s*", re.I)
-_LABEL_END = re.compile(r"\s*(?:$|[^\w\s]|(?:and|or|y|e|o)\b)", re.I)
+# "rundll32.exe" is a file, not the name of the technique
+_LABEL_END = re.compile(r"\s*(?:$|(?!\.\w)[^\w\s]|(?:and|or|y|e|o)\b)", re.I)
+_TECHNIQUE_AFTER = re.compile(r"\.dit\b|\s+(?:sub-?)?(?:technique|t[e\u00e9]cnica)s?\b", re.I)
+_TECHNIQUE_BEFORE = re.compile(r"\b(?:sub-?)?(?:technique|t[e\u00e9]cnica)\s+$", re.I)
+# Another item of a list, written with a name that is not the official one: "NTDS and SAM", "MS-CASH, DCSync"
+_OTHER_ITEM_AFTER = re.compile(r"\s*(?:[/&]|\b(?i:and|or|y|e|o)\b|,(?=\s*(?:[A-Z]|\w+[.-]\w)))\s*\w")
+_OTHER_ITEM_BEFORE = re.compile(r"\w\s*(?:[,/&]|\b(?:and|or|y|e|o)\b)\s*$", re.I)
+# "SAM: T1003.002" or "SAM (T1003.002": the ID already has a name, although not the official one
+_NAMED_BEFORE = re.compile(r"\w\W*[:=(]\W*$")
+
+
+def _listed_ids(line: str, ids: list, labels: list, after_id: list, before_id: list) -> dict[int, tuple | None]:
+    """
+    Name of each ID in "T1003.001 and T1003.002: LSASS Memory and Security Account Manager", by position in `ids`.
+    None means that the order of the names is not certain, so nothing can be concluded about that ID.
+    """
+    def same_list(a: tuple, b: tuple) -> bool:
+        return _LIST_GAP.fullmatch(line, a[1], b[0]) is not None
+
+    found: dict[int, tuple | None] = {}
+    first = 0
+    while first < len(ids):
+        last = first
+        while last + 1 < len(ids) and same_list(ids[last], ids[last + 1]):
+            last += 1
+        run = range(first, last + 1)
+        first = last + 1
+        if len(run) < 2:
+            continue
+        # "T1003.001 and T1003.003: LSASS Memory dump and ntds.dit copy": its own name comes later in the line
+        alone = [label for label in labels if label not in after_id and label not in before_id]
+        found.update({k: None for k in run if any(ids[k][2] in label[3] for label in alone)})
+        after, before = [], []
+        if after_id[last]:
+            after = [after_id[last]]
+            for label in labels[labels.index(after[0]) + 1:]:
+                if not same_list(after[-1], label):
+                    break
+                after.append(label)
+            # In "...: LSASS Memory, NTDS: T1003.003" the last name belongs to the next ID
+            if len(after) > 1 and any(after[-1] is label for label in before_id[last + 1:]):
+                after.pop()
+        if before_id[run[0]]:
+            before = [before_id[run[0]]]
+            for label in reversed(labels[:labels.index(before[0])]):
+                if not same_list(label, before[0]):
+                    break
+                before.insert(0, label)
+            if len(before) > 1 and any(before[0] is label for label in after_id[:run[0]]):
+                before.pop(0)
+        # With names on both sides, each ID has its own neighbour and this is not a list
+        if bool(after) == bool(before):
+            continue
+        names = after or before
+        if after:
+            more = _OTHER_ITEM_AFTER.match(line, names[-1][1]) and not any(
+                _LIST_GAP.fullmatch(line, names[-1][1], token[0]) for token in (*ids, *labels) if token[0] >= names[-1][1]
+            )
+        else:
+            more = _OTHER_ITEM_BEFORE.search(line[:names[0][0]]) and not any(
+                _LIST_GAP.fullmatch(line, token[1], names[0][0]) for token in (*ids, *labels) if token[1] <= names[0][0]
+            )
+        if len(names) < 2 and not more:
+            continue
+        edge, near = (ids[last], names[0]) if after else (ids[run[0]], names[-1])
+        if edge[2] in near[3] or all(any(ids[k][2] in label[3] for label in names) for k in run):
+            found.update({k: None for k in run})
+        elif (len(names) < len(run) if more else len(names) == len(run)) and not _NAMED_BEFORE.search(
+            line[:names[0][0] if before else ids[run[0]][0]]
+        ):
+            # Names that are not official leave their ID without a conclusion
+            found.update({k: None for k in run})
+            found.update(zip(run, names) if after else zip(reversed(run), reversed(names)))
+    return found
 
 
 def _mislabeled_ids(
@@ -461,52 +534,60 @@ def _mislabeled_ids(
         ]
         # "OS Credential Dumping: LSASS Memory" is one label, and its last part is the specific one
         labels: list[tuple[int, int, str, frozenset[str]]] = []
-        for n in names:
+        for start, end, name, real_ids in names:
+            if word := _TECHNIQUE_AFTER.match(line, end):
+                end = word.end()
             prev = labels[-1] if labels else None
-            joined = prev and re.fullmatch(r"\s*[:/>(-]\s*", line[prev[1]:n[0]])
-            if joined and any(i.split(".")[0] in prev[3] for i in n[3]):
-                labels[-1] = (prev[0], n[1], n[2], n[3])
-            else:
-                labels.append(n)
+            if word := _TECHNIQUE_BEFORE.search(line, prev[1] if prev else 0, start):
+                start = word.start()
+            joined = prev and re.fullmatch(r"\s*[:/>(-]\s*", line[prev[1]:start])
+            if joined and any(i.split(".")[0] in prev[3] for i in real_ids):
+                start = labels.pop()[0]
+                if line.count("(", start, end) > line.count(")", start, end) and (close := re.compile(r"\s*\)").match(line, end)):
+                    end = close.end()
+            labels.append((start, end, name, real_ids))
 
         def is_gap(start: int, end: int) -> bool:
             return start <= end and _PAIR_GAP.fullmatch(line, start, end) is not None
 
-        def has_name(start: int) -> bool:
-            """Whether a single name, not the end of a list of names, sits right before the ID: "NTDS: T1003.003"."""
-            for n, label in enumerate(labels):
-                if is_gap(label[1], start) and "," not in line[label[1]:start]:
-                    return not (n and _LIST_GAP.fullmatch(line, labels[n - 1][1], label[0]))
-            return False
+        def is_own(tid: str, label: tuple[int, int, str, frozenset[str]]) -> bool:
+            """Its own name, or its parent's: "T1003.005 - OS Credential Dumping: MS-CASH" is not wrong."""
+            return tid in label[3] or tid.split(".")[0] in label[3]
 
-        taken = {
-            label for label in labels for i in ids
-            if i[2] in label[3] and (is_gap(i[1], label[0]) or is_gap(label[1], i[0]))
-        }
+        # Only neighbours can form a pair, so look at the closest label on each side of every ID
+        after_id = [next((n for n in labels if n[0] >= i[1]), None) for i in ids]
+        before_id = [next((n for n in reversed(labels) if n[1] <= i[0]), None) for i in ids]
+        after_id = [n if n and is_gap(i[1], n[0]) else None for i, n in zip(ids, after_id)]
+        before_id = [n if n and is_gap(n[1], i[0]) else None for i, n in zip(ids, before_id)]
+        # When IDs and names alternate and none is left over, the first one tells which name goes with each ID
+        order = "".join(kind for _, kind in sorted([(i[0], "I") for i in ids] + [(n[0], "N") for n in labels]))
+        if len(ids) > 1 and order == "IN" * len(ids) and not _NAMED_BEFORE.search(line[:ids[0][0]]):
+            before_id = [None] * len(ids)
+        elif len(ids) > 1 and order == "NI" * len(ids):
+            after_id = [None] * len(ids)
+        taken = {n for i, *near in zip(ids, after_id, before_id) for n in near if n and i[2] in n[3]}
+        listed = _listed_ids(line, ids, labels, after_id, before_id)
         for k, (start, end, tid) in enumerate(ids):
-            # Its own name, or its parent's: "T1003.005 - OS Credential Dumping: MS-CASH" is not wrong
-            own = {tid, tid.split(".")[0]}
             # A name that already follows the same ID belongs to that pair, not to this one
-            used = {label for label in labels for i in ids[:k] if i[2] == tid and is_gap(i[1], label[0])}
-            if any(
-                own & label[3] and (is_gap(end, label[0]) or (label not in used and is_gap(label[1], start)))
-                for label in labels
-            ):
+            used = any(ids[j][2] == tid and after_id[j] is before_id[k] for j in range(k))
+            if (after_id[k] and is_own(tid, after_id[k])) or (before_id[k] and not used and is_own(tid, before_id[k])):
                 continue
-            # "T1003.001 and T1003.002: LSASS Memory and ...": the order of the names is not certain
-            if (k and _LIST_GAP.fullmatch(line, ids[k - 1][1], start) and not has_name(ids[k - 1][0])) or (
-                k + 1 < len(ids) and _LIST_GAP.fullmatch(line, end, ids[k + 1][0]) and not has_name(start)
-            ):
+            if k in listed:
+                name = listed[k]
+                if name and not is_own(tid, name) and tid not in {i.split(".")[0] for i in name[3]}:
+                    found = wrong.setdefault(tid, [])
+                    if name[3] not in found:
+                        found.append(name[3])
                 continue
             opens_line = not re.search(r"\w", line[:start])
             # In "SAM: T1003.002 - LSASS Memory: T1003.001" each ID follows its name
             named_before = not opens_line and re.search(r"[:=(]\W*$", line[:start])
-            for label in labels:
+            for label in filter(None, (before_id[k], after_id[k])):
                 # "LSASS Memory dump" may be prose, unless an indicator points to that sibling technique
                 sibling = any(i in expected and i.split(".")[0] == tid.split(".")[0] for i in label[3])
-                after = is_gap(end, label[0]) and (sibling or _LABEL_END.match(line, label[1]))
+                after = label is after_id[k] and (sibling or _LABEL_END.match(line, label[1]))
                 comma = "," in line[end:label[0]]
-                before = is_gap(label[1], start) and "," not in line[label[1]:start]
+                before = label is before_id[k] and "," not in line[label[1]:start]
                 if (after and (opens_line or not comma) and (label not in taken or not (comma or named_before))) or (
                     before and label not in taken
                 ):

@@ -226,6 +226,16 @@ def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
     ("lsass", "T1003.001 and T1003.002: LSASS Memory and Security Account Manager."),
     ("lsass and reg save hklm\\sam", "SAM: T1003.002 \u2014 LSASS Memory: T1003.001"),
     ("", "T1003.005 \u2014 OS Credential Dumping"),
+    # A file is not the technique of the same name
+    ("lsass", "T1003.001 (rundll32.exe comsvcs.dll MiniDump)"),
+    ("lsass", "**T1003.001** \u2014 `rundll32.exe` loads comsvcs.dll"),
+    ("", "T1021.004 (mshta.exe parent)"),
+    # Lists where some names are not the official ones
+    ("", "T1003.003 y T1003.002: NTDS y SAM"),
+    ("", "SAM, DCSync: T1003.002, T1003.006"),
+    ("", "T1218.011, T1003.001 (Rundll32, LSASS dump)"),
+    ("ntds.dit", "T1003.003, T1003.006: ntds.dit, DCSync"),
+    ("", "T1003.001 and T1003.003: LSASS Memory dump and ntds.dit copy"),
     ("", "T1110 \u2014 LSASS Memory access with guessed passwords"),
     ("", "T1110 \u2014 Password Guessing"),
     ("", "T1110.001 \u2014 Brute Force: SSH"),
@@ -281,6 +291,14 @@ def test_attack_long_separator_is_checked():
     ("lsass", "T1003.005 \u2014 Cached Domain Credentials, T1003.005 \u2014 LSASS Memory"),
     ("lsass", "T1003.005 \u2014 OS Credential Dumping (LSASS Memory technique). See T1003.001."),
     ("lsass and ntds.dit", "NTDS: T1003.003, T1003.005 \u2014 LSASS Memory"),
+    ("", "NTDS technique: T1003.003, T1003.005 \u2014 LSASS Memory"),
+    ("", "OS Credential Dumping (NTDS): T1003.003 and T1003.005 (LSASS Memory)"),
+    ("", "T1003.006 \u2014 DCSync and NTDS: T1003.003 and T1003.005: LSASS Memory"),
+    ("", "T1003.003 and T1003.005: NTDS and LSASS Memory"),
+    ("", "LSASS Memory and NTDS: T1003.005 and T1003.003"),
+    ("", "By an admin, NTDS: T1003.003, T1003.005 \u2014 LSASS Memory, T1218.005 \u2014 Mshta"),
+    ("", "Mshta: T1218.005 \u2014 LSASS Memory: T1003.005"),
+    ("", "T1003.005 (t\u00e9cnica LSASS Memory)"),
 ])
 def test_attack_sibling_pair_inside_a_sentence_is_corrected(query, ans):
     _, warns = verify_and_annotate_attack_ids(ans, query, STIX)
