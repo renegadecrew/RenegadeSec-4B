@@ -10,6 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "app"))
 from verifiers import (
     BUILTIN_ATTACK,
     safe_decode_ps_enc,
+    sigma_badge,
     suggest_attack_candidates,
     validate_sigma_yaml_blocks,
     verify_and_annotate_attack_ids,
@@ -207,8 +208,14 @@ STIX = {
 def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
     annotated, warns = verify_and_annotate_attack_ids(ans, "", STIX)
     known = f" ({STIX[cited][0]})" if cited in STIX else ""
+    real_id, name = real[:-1].split(" (")
+    tactic = STIX[real_id.split("/")[0]][1]
+    is_a = f"is officially *{STIX[cited][0]}* (`{STIX[cited][1]}`)" if known else f"is not *{name}*"
     assert warns == [f"Mismatch: {cited}{known} -> corrected to {real}"]
-    assert f"**`{real.split(' ')[0]}`**" in annotated
+    assert annotated == (
+        f"{ans}\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n"
+        f"- **Verified STIX correction:** `{cited}` {is_a}; the correct official ID for *{name}* is **`{real_id}`** (`{tactic}`)."
+    )
 
 
 @pytest.mark.parametrize("query, ans", [
@@ -222,9 +229,28 @@ def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
     ("", "T1110 \u2014 Password Guessing"),
     ("", "T1110.001 \u2014 Brute Force: SSH"),
     ("", "T1110 is often followed by DCSync"),
+    ("", "T1059.001 \u2260 DCSync"),
+    ("", "T1059.001 != DCSync"),
 ])
 def test_attack_correct_or_uncertain_pair_is_not_corrected(query, ans):
     assert verify_and_annotate_attack_ids(ans, query, STIX) == (ans, [])
+
+
+@pytest.mark.parametrize("attack_map, suffix, source", [
+    (BUILTIN_ATTACK, " (offline fallback list)", "Correction from the local ATT&CK list"),
+    (STIX, "", "Verified STIX correction"),
+])
+def test_attack_correction_names_its_source(attack_map, suffix, source):
+    annotated, warns = verify_and_annotate_attack_ids("T9999 \u2014 LSASS Memory", "", attack_map)
+    assert warns == [f"Mismatch: T9999 -> corrected to T1003.001 (LSASS Memory){suffix}"]
+    assert f"- **{source}:** `T9999` is not *LSASS Memory*; the correct official ID for *LSASS Memory* is **`T1003.001`**" in annotated
+
+
+def test_attack_look_alike_letters_do_not_break_the_check():
+    # Ignoring case, the regular expression accepts a dotless i, but the catalog has no such name
+    stix = {**STIX, "T1566": ("Phishing", "initial-access")}
+    for ans in ("T1566 \u2014 Ph\u0131shing", "T1110 \u2014 Ph\u0131shing"):
+        assert verify_and_annotate_attack_ids(ans, "", stix) == (ans, [])
 
 
 def test_attack_every_official_pair_is_accepted():
@@ -236,7 +262,8 @@ def test_attack_every_official_pair_is_accepted():
 def test_attack_long_separator_is_checked_quickly():
     without_parent = {k: v for k, v in BUILTIN_ATTACK.items() if k != "T1003"}
     start = time.perf_counter()
-    verify_and_annotate_attack_ids("T1003.002 " + "-" * 20000 + "x", "lsass", without_parent)
+    _, warns = verify_and_annotate_attack_ids("T1003.002 " + "-" * 20000 + "x", "lsass", without_parent)
+    assert warns == ["Mismatch: T1003.002 (Security Account Manager) -> corrected to T1003.001 (LSASS Memory)"]
     assert time.perf_counter() - start < 2
 
 
@@ -248,48 +275,96 @@ def test_attack_long_separator_is_checked_quickly():
     ("a kerberoasted account", "T1558.003"),
 ])
 def test_attack_hint_recognises_roasting_forms(query, tid):
-    assert [h.split("]")[0] for h in suggest_attack_candidates(query, BUILTIN_ATTACK)] == [f"- [{tid}"]
+    name, tactic = BUILTIN_ATTACK[tid]
+    assert suggest_attack_candidates(query, BUILTIN_ATTACK) == [f"- [{tid}] {name} | tactics={tactic}"]
 
 
 def test_attack_hint_ignores_similar_words():
     assert suggest_attack_candidates("coffee roasting report", BUILTIN_ATTACK) == []
 
 
-SELF_DEFEATING = """```yaml
+FILTER_RULE = """```yaml
 logsource:
   category: process_creation
   product: windows
 detection:
   selection:
     CommandLine|contains: MiniDump
+  selection_b:
+    Image|endswith: dump.exe
   filter_main:
     {field}:
-    - comsvcs.dll
+    - {value}
     - backup.dll
+  filter_b:
+    CommandLine|contains: benign_marker
   condition: {condition}
 ```"""
 
 
-@pytest.mark.parametrize("condition", ["selection and not filter_main", "selection and not 1 of filter_*", "selection and not (filter_main)"])
+def filter_rule(condition, field="CommandLine|contains", value="comsvcs.dll"):
+    return FILTER_RULE.format(condition=condition, field=field, value=value)
+
+
+@pytest.mark.parametrize("condition", [
+    "selection and not filter_main",
+    "selection and not 1 of filter_*",
+    "selection and not (filter_main or filter_b)",
+    "not filter_main and selection",
+    "(selection or selection_b) and not filter_main",
+    "(selection and not filter_main) or (selection_b and not filter_main)",
+    "[selection and not filter_main, selection_b and not 1 of filter_*]",
+])
 def test_sigma_filter_that_discards_the_requested_attack_is_rejected(condition):
-    rule = SELF_DEFEATING.format(field="CommandLine|contains", condition=condition)
-    assert validate_sigma_yaml_blocks(rule, "Detecta el volcado de LSASS con comsvcs.dll") == [
+    assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [
         (False, "Sigma filter excludes what was asked: comsvcs.dll")
     ]
 
 
-@pytest.mark.parametrize("field, condition, query", [
-    ("CommandLine|contains", "selection and not filter_main", ""),
-    ("CommandLine|contains", "selection and not filter_main", "Detecta volcados de memoria"),
-    ("CommandLine|contains", "selection and not filter_main", "Detecta MiniDump, excluyendo comsvcs.dll"),
-    ("CommandLine|contains", "selection and filter_main", "volcado con comsvcs.dll"),
-    ("CommandLine|contains", "filter_main or (selection and not filter_main)", "volcado con comsvcs.dll"),
-    ("CommandLine|contains|all", "selection and not filter_main", "volcado con comsvcs.dll"),
-    ("ImageLoaded|endswith", "selection and not filter_main", "comsvcs.dll renombrada"),
+@pytest.mark.parametrize("condition", [
+    "selection and filter_main",
+    "selection or not filter_main",
+    "selection_b or (selection and not filter_main)",
+    "[selection, selection and not filter_main]",
+    "selection and not (filter_main and filter_b)",
+    "selection and not all of filter_*",
+    "selection and not not filter_main",
+    pytest.param("(" * 5000 + "selection" + ")" * 5000 + " and not filter_main", id="deeply nested"),
 ])
-def test_sigma_legitimate_filter_is_accepted(field, condition, query):
-    rule = SELF_DEFEATING.format(field=field, condition=condition)
-    assert validate_sigma_yaml_blocks(rule, query) == [(True, "STRICT_YAML_OK")]
+def test_sigma_rule_that_can_still_match_is_accepted(condition):
+    assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
+
+
+@pytest.mark.parametrize("field, value", [
+    ("CommandLine|contains|all", "comsvcs.dll"),
+    ("CommandLine|contains", "comsvcs.dll benign_marker"),
+    ("CommandLine|endswith", "comsvcs.dll"),
+    ("CommandLine", "comsvcs.dll"),
+    ("ImageLoaded|contains", "comsvcs.dll"),
+])
+def test_sigma_filter_narrower_than_the_attack_is_accepted(field, value):
+    rule = filter_rule("selection and not filter_main", field, value)
+    assert validate_sigma_yaml_blocks(rule, "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
+
+
+@pytest.mark.parametrize("query, accepted", [
+    ("", True),
+    ("Detecta volcados de memoria", True),
+    ("Detecta MiniDump, excluyendo comsvcs.dll", True),
+    ("Detect MiniDump but exclude backup.dll and comsvcs.dll", True),
+    ("Excluye backup.dll y detecta comsvcs.dll", False),
+    ("Detecta comsvcs.dll y excluye backup.dll", False),
+])
+def test_sigma_filter_requested_by_the_user_is_accepted(query, accepted):
+    expected = (True, "STRICT_YAML_OK") if accepted else (False, "Sigma filter excludes what was asked: comsvcs.dll")
+    assert validate_sigma_yaml_blocks(filter_rule("selection and not filter_main"), query) == [expected]
+
+
+def test_sigma_badge_uses_the_question():
+    rule = filter_rule("selection and not filter_main")
+    assert sigma_badge(rule, "Detecta comsvcs.dll") == " | Sigma YAML: WARN(Sigma filter excludes what was asked: comsvcs.dll)"
+    assert sigma_badge(rule, "") == " | Sigma YAML: VALID"
+    assert sigma_badge("No rule here", "Detecta comsvcs.dll") == ""
 
 
 def test_sigma_selection_named_like_a_yaml_boolean():

@@ -242,20 +242,82 @@ def _undefined_sigma_selections(detection: dict) -> list[str]:
 
 
 EXCLUDE_RE = re.compile(r"\b(exclu\w*|except\w*|salvo|ignor\w*|omit\w*|without|sin|filtr\w*|filter\w*)\b", re.I)
+# Words that start a new request, so an earlier "excluding" no longer applies
+DETECT_RE = re.compile(r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|but|pero)\b", re.I)
 
 
-def _negated_selections(detection: dict) -> list[str]:
-    """Selections that `condition` excludes: `not x`, `not 1 of x*`, `not (x or y)`."""
-    conditions = detection["condition"]
-    names = [str(k) for k in detection if k not in ("condition", "timeframe")]
-    found: list[str] = []
-    for cond in conditions if isinstance(conditions, list) else [conditions]:
-        if re.search(r"\bor\b", re.sub(r"\bnot\s+\([^()]*\)", "", cond), re.I):
-            continue  # the filter may apply to one branch only
-        for m in re.finditer(r"\bnot\s+(?:\(([^()]*)\)|(?:(?:\d+|all|any)\s+of\s+)?([\w*.-]+))", cond, re.I):
-            for token in re.findall(r"[\w*.-]+", m.group(1) or m.group(2) or ""):
-                found += [n for n in names if fnmatch.fnmatchcase(n, token) and n not in found]
-    return found
+def _can_match(condition: str, names: list[str], active: str) -> bool:
+    """
+    Whether a Sigma condition can still match an event for which the selection `active` is true.
+    The other selections are unknown (None), so False means that no event can match.
+    """
+    tokens = re.findall(r"[()]|[\w*.-]+", condition.split("|")[0])
+    pos = 0
+
+    def peek() -> str:
+        return tokens[pos].lower() if pos < len(tokens) else ""
+
+    def take() -> str:
+        nonlocal pos
+        pos += 1
+        return tokens[pos - 1]
+
+    def either(values: list[bool | None]) -> bool | None:
+        return True if True in values else None if None in values else False
+
+    def negate(value: bool | None) -> bool | None:
+        return None if value is None else not value
+
+    def parse_or() -> bool | None:
+        values = [parse_and()]
+        while peek() == "or":
+            take()
+            values.append(parse_and())
+        return either(values)
+
+    def parse_and() -> bool | None:
+        values = [parse_not()]
+        while peek() == "and":
+            take()
+            values.append(parse_not())
+        return negate(either([negate(v) for v in values]))
+
+    def parse_not() -> bool | None:
+        if peek() == "not":
+            take()
+            return negate(parse_not())
+        if peek() == "(":
+            take()
+            value = parse_or()
+            if take() != ")":
+                raise ValueError("unbalanced condition")
+            return value
+        token = take()
+        if peek() != "of":
+            return True if token == active else None
+        take()
+        pattern = take()
+        group = [n for n in names if pattern.lower() == "them" or fnmatch.fnmatchcase(n, pattern)]
+        if active not in group:
+            return None
+        # One true selection settles "1 of" and "any of"; "all of" also needs the rest
+        return True if token.lower() in ("1", "any") or len(group) == 1 else None
+
+    try:
+        value = parse_or()
+        return value is not False or pos != len(tokens)
+    except (IndexError, ValueError, RecursionError):
+        return True  # malformed condition: nothing can be concluded
+
+
+def _asks_for(query: str, indicator: str) -> bool:
+    """Whether the question names an indicator to detect it, not to exclude it."""
+    mentions = list(re.finditer(rf"(?<!\w){re.escape(indicator)}(?!\w)", query, re.I))
+    for mention in mentions:
+        exclusions = list(EXCLUDE_RE.finditer(query, 0, mention.start()))
+        if exclusions and not DETECT_RE.search(query, exclusions[-1].end(), mention.start()):
+            return False
+    return bool(mentions)
 
 
 def _excluded_targets(detection: dict, query: str) -> list[str]:
@@ -263,23 +325,28 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
     Attack indicators named in the question that a command-line filter of the rule discards on its own.
     Filters on Image and similar fields are left out: rules for renamed binaries exclude the real one on purpose.
     """
+    conditions = detection["condition"]
+    names = [str(k) for k in detection if k not in ("condition", "timeframe")]
     hits: list[str] = []
-    for name in _negated_selections(detection):
+    for name in names:
         selection = detection.get(name)
         # With several fields the filter is narrower than the indicator, e.g. one known parent process
         if not isinstance(selection, dict) or len(selection) != 1:
             continue
+        # Several conditions are alternatives: one that can still match is enough
+        if any(_can_match(c, names, name) for c in (conditions if isinstance(conditions, list) else [conditions])):
+            continue
         field, values = next(iter(selection.items()))
         base, *modifiers = str(field).lower().split("|")
-        if base != "commandline" or ("all" in modifiers and isinstance(values, list) and len(values) > 1):
+        values = values if isinstance(values, list) else [values]
+        if base != "commandline" or ("all" in modifiers and len(values) > 1):
             continue
-        for value in values if isinstance(values, list) else [values]:
-            for pat, _ in INDICATOR_TO_ATTACK:
-                m = pat.search(str(value))
-                asked = m and re.search(rf"(?<!\w){re.escape(m.group(0))}(?!\w)", query, re.I)
-                # "... excluding schtasks" asks for that filter
-                if asked and not EXCLUDE_RE.search(query[:asked.start()]) and str(value) not in hits:
-                    hits.append(str(value))
+        for value in map(str, values):
+            anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
+            indicator = value.strip("*\\/\"' ")
+            known = any(pat.fullmatch(indicator) for pat, _ in INDICATOR_TO_ATTACK)
+            if anywhere and known and _asks_for(query, indicator) and value not in hits:
+                hits.append(value)
     return hits
 
 
@@ -308,6 +375,12 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
     return results
 
 
+def sigma_badge(answer: str, query: str) -> str:
+    """Result of the Sigma check as shown in the audit line of the chat, or "" if there is no rule."""
+    checks = validate_sigma_yaml_blocks(answer, query)
+    return " | Sigma YAML: " + ", ".join("VALID" if ok else f"WARN({msg})" for ok, msg in checks) if checks else ""
+
+
 @functools.lru_cache(maxsize=4)
 def _name_index(entries: tuple[tuple[str, str], ...]) -> tuple[dict[str, frozenset[str]], re.Pattern[str]]:
     """Official name -> IDs (some names are shared by several techniques), and one pattern that finds any name."""
@@ -319,7 +392,8 @@ def _name_index(entries: tuple[tuple[str, str], ...]) -> tuple[dict[str, frozens
     return {n: frozenset(s) for n, s in ids.items()}, pattern
 
 
-_PAIR_GAP = re.compile(r"[^\w\n.;)]*")
+# "T1059.001 != DCSync" denies the pair instead of stating it
+_PAIR_GAP = re.compile(r"(?:(?!!=|=/=|<>)[^\w\n.;)\u2260])*")
 _LIST_GAP = re.compile(r"\s*(?:[,/&]|and|or|y|e|o)\s*", re.I)
 _LABEL_END = re.compile(r"\s*(?:$|[^\w\s]|(?:and|or|y|e|o)\b)", re.I)
 
@@ -335,7 +409,11 @@ def _mislabeled_ids(text: str, attack_map: dict[str, tuple[str, str]]) -> dict[s
         ids = [(m.start(), m.end(), m.group(1).upper()) for m in TID_RE.finditer(line)]
         if not ids:
             continue
-        names = [(m.start(), m.end(), m.group(0), index[m.group(0).lower()]) for m in name_re.finditer(line)]
+        # Ignoring case also matches look-alikes such as a dotless i, which are not in the index
+        names = [
+            (m.start(), m.end(), m.group(0), index[m.group(0).lower()])
+            for m in name_re.finditer(line) if m.group(0).lower() in index
+        ]
         # "OS Credential Dumping: LSASS Memory" is one label, and its last part is the specific one
         labels: list[tuple[int, int, str, frozenset[str]]] = []
         for n in names:
@@ -412,13 +490,17 @@ def verify_and_annotate_attack_ids(
             label, label_tac = attack_map[min(real_ids)]
             known = f" ({attack_map[tid][0]})" if tid in attack_map else ""
             is_a = (
-                f"`{tid}` corresponde oficialmente a *{attack_map[tid][0]}* (`{attack_map[tid][1]}`)"
-                if known else f"`{tid}` no es *{label}*"
+                f"`{tid}` is officially *{attack_map[tid][0]}* (`{attack_map[tid][1]}`)"
+                if known else f"`{tid}` is not *{label}*"
             )
-            warnings.append(f"Mismatch: {tid}{known} -> corrected to {real} ({label})")
+            # The name is in the list, so the correct ID is known even if the cited one cannot be looked up
+            offline = not known and not has_full_map
+            source = "Correction from the local ATT&CK list" if offline else "Verified STIX correction"
+            warnings.append(
+                f"Mismatch: {tid}{known} -> corrected to {real} ({label})" + (" (offline fallback list)" if offline else "")
+            )
             corrections.append(
-                f"- **Corrección STIX verificada:** {is_a}; "
-                f"para *{label}* el ID oficial correcto es **`{real}`** (`{label_tac}`)."
+                f"- **{source}:** {is_a}; the correct official ID for *{label}* is **`{real}`** (`{label_tac}`)."
             )
             continue
         if tid not in attack_map:
@@ -426,7 +508,7 @@ def verify_and_annotate_attack_ids(
                 warnings.append(f"Unverified ATT&CK ID {tid} (offline fallback list)")
                 continue
             warnings.append(f"Unknown ATT&CK ID {tid}")
-            corrections.append(f"- `{tid}` no existe en MITRE ATT&CK Enterprise STIX.")
+            corrections.append(f"- `{tid}` does not exist in MITRE ATT&CK Enterprise STIX.")
             continue
         official_name, official_tac = attack_map[tid]
         # Check if an adjacent sub-technique under the SAME parent (e.g. T1003.*) is strongly indicated
@@ -440,11 +522,11 @@ def verify_and_annotate_attack_ids(
                 exp_name, exp_tac = attack_map[exp_id]
                 warnings.append(f"Mismatch: {tid} ({official_name}) -> corrected to {exp_id} ({exp_name})")
                 corrections.append(
-                    f"- **Corrección STIX verificada:** `{tid}` corresponde oficialmente a *{official_name}* (`{official_tac}`); "
-                    f"para *{exp_name}* el ID oficial correcto es **`{exp_id}`** (`{exp_tac}`)."
+                    f"- **Verified STIX correction:** `{tid}` is officially *{official_name}* (`{official_tac}`); "
+                    f"the correct official ID for *{exp_name}* is **`{exp_id}`** (`{exp_tac}`)."
                 )
 
     if corrections:
-        annotated = answer + "\n\n---\n**Verificador determinista MITRE ATT&CK STIX:**\n" + "\n".join(corrections)
+        annotated = answer + "\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n" + "\n".join(corrections)
         return annotated, warnings
     return answer, warnings

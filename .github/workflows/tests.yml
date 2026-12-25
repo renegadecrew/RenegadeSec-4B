@@ -23,9 +23,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      # Versiones y hashes fijos: la misma revisión se prueba siempre con las mismas dependencias.
+      # Pinned versions and hashes: the same commit is always tested with the same dependencies.
       - run: |
           pip install --require-hashes --only-binary=:all: -r tests/requirements.txt
       - run: pytest tests -v
-      - name: Las dos copias de metrics.py son idénticas
+      - name: Both copies of metrics.py are identical
         run: cmp src/metrics.py eval/metrics.py
