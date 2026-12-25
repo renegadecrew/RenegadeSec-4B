@@ -117,8 +117,9 @@ BUILTIN_CWE: dict[str, str] = {
 _ENC_FLAGS = "|".join(["encodedcommand"[:i] for i in range(14, 0, -1)] + ["ec"])
 PS_ENC_RE = re.compile(rf"(?<![\w/-])[-/](?:{_ENC_FLAGS})\s+['\"]?([A-Za-z0-9+/=]{{12,}})['\"]?", re.I)
 TID_RE = re.compile(r"\b(T\d{4}(?:\.\d{3})?)\b", re.I)
-# The second group is empty if the answer ends before the block is closed
-YAML_BLOCK_RE = re.compile(r"```(?:yaml|yml)\s*(.*?)(```|\Z)", re.S | re.I)
+YAML_BLOCK_RE = re.compile(r"```(?:yaml|yml)(.*?)```", re.S | re.I)
+# A line that opens or closes a Markdown code block, also inside a list or a quote
+FENCE_RE = re.compile(r"^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,})([^`\n]*)$", re.M)
 
 
 class StrictNoDupLoader(yaml.SafeLoader):
@@ -360,17 +361,26 @@ def _discarded_text(detection: dict, query: str) -> list[str]:
     return found
 
 
+def open_code_block(text: str) -> re.Match[str] | None:
+    """The line that opens the code block in which the text ends, or None if every block is closed."""
+    opened = None
+    for fence in FENCE_RE.finditer(text):
+        if opened is None:
+            opened = fence
+        elif not fence[2].strip() and len(fence[1]) >= len(opened[1]):
+            opened = None
+    return opened
+
+
 def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, str]]:
     """
     Validate every fenced YAML block in an assistant reply using StrictNoDupLoader.
     With the user's question, a valid rule also says which text of the question its filters discard.
     """
     results: list[tuple[bool, str]] = []
+    checked = 0
     for m in YAML_BLOCK_RE.finditer(text):
-        if not m.group(2):
-            # What is left can still be valid YAML, so its structure says nothing about the whole rule
-            results.append((False, "the answer ends inside the code block, so the rule may be incomplete"))
-            continue
+        checked = m.end()
         block = m.group(1).strip()
         try:
             parsed = yaml.load(block, Loader=StrictNoDupLoader)
@@ -388,6 +398,10 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
                 results.append((True, "STRICT_YAML_OK"))
         except Exception as e:
             results.append((False, str(e)))
+    cut = open_code_block(text)
+    if cut and cut.start() >= checked and re.match(r"\s*ya?ml\b", cut[2], re.I):
+        # What is left can still be valid YAML, so its structure says nothing about the whole rule
+        results.append((False, "the answer ends inside the code block, so the rule may be incomplete"))
     return results
 
 

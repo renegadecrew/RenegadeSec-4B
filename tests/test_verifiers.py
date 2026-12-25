@@ -487,6 +487,10 @@ CUT = (False, "the answer ends inside the code block, so the rule may be incompl
     # The rule is complete and the cut is in the text or in a block of another language
     (filter_rule("selection") + "\n\nThis rule detects", [(True, "STRICT_YAML_OK")]),
     (filter_rule("selection") + "\n\n```powershell\nrundll32", [(True, "STRICT_YAML_OK")]),
+    (filter_rule("selection").replace("\n```", "```"), [(True, "STRICT_YAML_OK")]),  # closed on the last line of the rule
+    ("1. ```yaml\n   title: LSASS du", [CUT]),
+    # A fence mentioned inside a sentence does not open a block
+    ("Start a Sigma code block with `` ```yaml ``.", []),
 ])
 def test_sigma_rule_cut_by_the_end_of_the_answer_is_reported(answer, expected):
     assert validate_sigma_yaml_blocks(answer) == expected

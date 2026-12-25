@@ -73,6 +73,9 @@ def test_chat_audit_line(ask, query, answer, audit):
     ("```yaml\ntitle: T1110 \u2014 LSASS Memory\nlogsou", "```yaml\ntitle: T1110 \u2014 LSASS Memory\nlogsou\n```",
      " | Sigma YAML: WARN(the answer ends inside the code block, so the rule may be incomplete)"),
     ("```\nT1110 \u2014 LSASS Memory\n```", "```\nT1110 \u2014 LSASS Memory\n```", ""),
+    # The block is closed: the third fence is only text of the command
+    ("T1110 \u2014 LSASS Memory\n```powershell\nWrite-Output '```'\n```", "T1110 \u2014 LSASS Memory\n```powershell\nWrite-Output '```'\n```", ""),
+    ("````\nT1110 \u2014 LSASS Memory\n```", "````\nT1110 \u2014 LSASS Memory\n```\n````", ""),
 ])
 def test_chat_correction_is_shown_outside_a_cut_code_block(ask, answer, shown, sigma):
     history, audit = ask("Map techniques.", answer)
