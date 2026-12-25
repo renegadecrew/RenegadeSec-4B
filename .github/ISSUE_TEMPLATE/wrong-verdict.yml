@@ -1,0 +1,51 @@
+name: Wrong verdict
+description: A verifier accepted something wrong or corrected something right.
+labels: ["bug", "rules"]
+body:
+  - type: dropdown
+    id: verifier
+    attributes:
+      label: Verifier
+      options:
+        - ATT&CK
+        - Sigma
+        - PowerShell decoder
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of failure
+      options:
+        - It accepted something wrong
+        - It corrected or rejected something right
+        - It presented as certain something it could not verify
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Exact input
+      description: The question and the text or rule that was checked. Remove sensitive data.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: If you can, link the official source that supports it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      description: Say also whether you were online or the local ATT&CK list was used.
