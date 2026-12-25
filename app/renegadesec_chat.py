@@ -215,7 +215,7 @@ def main():
 
         # Post-generation deterministic STIX ID & Strict Sigma YAML verification!
         ans_verified, att_warns = verify_and_annotate_attack_ids(ans, user_msg, attack_map)
-        yaml_checks = validate_sigma_yaml_blocks(ans_verified)
+        yaml_checks = validate_sigma_yaml_blocks(ans_verified, user_msg)
         yaml_badge = ""
         if yaml_checks:
             yaml_badge = " | Sigma YAML: " + ", ".join("VALID" if ok else f"WARN({msg})" for ok, msg in yaml_checks)

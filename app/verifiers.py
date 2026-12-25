@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import fnmatch
+import functools
 import json
 import pathlib
 import re
@@ -70,8 +71,8 @@ INDICATOR_TO_ATTACK: list[tuple[re.Pattern[str], list[str]]] = [
     (re.compile(r"\b(lsa\s+secrets)\b", re.I), ["T1003.004"]),
     (re.compile(r"\b(dcc2|mscash|cached\s+domain\s+credentials)\b", re.I), ["T1003.005"]),
     (re.compile(r"\b(dcsync|lsadump::dcsync|ms-drsr)\b", re.I), ["T1003.006"]),
-    (re.compile(r"\b(kerberoast|4769.*0x17|spn.*tgs)\b", re.I), ["T1558.003"]),
-    (re.compile(r"\b(as-?rep\s*roast)\b", re.I), ["T1558.004"]),
+    (re.compile(r"\b(kerberoast(?:ing|ed)?|4769.*0x17|spn.*tgs)\b", re.I), ["T1558.003"]),
+    (re.compile(r"\b(as-?rep[\s-]*roast(?:ing|ed)?)\b", re.I), ["T1558.004"]),
     (re.compile(r"\b(golden\s+ticket|krbtgt)\b", re.I), ["T1558.001"]),
     (re.compile(r"\b(pass[\s-]+the[\s-]+hash|pth)\b", re.I), ["T1550.002"]),
     (re.compile(r"\b(mshta(?:\.exe)?)\b", re.I), ["T1218.005"]),
@@ -127,6 +128,8 @@ def _construct_mapping_no_dup(loader, node, deep=False):
     mapping = {}
     for key_node, value_node in node.value:
         key = loader.construct_object(key_node, deep=deep)
+        if isinstance(key, bool):
+            key = key_node.value  # YAML 1.1 reads a selection named `on` or `no` as a boolean
         if key in mapping:
             raise ValueError(f"Duplicate YAML key detected: '{key}' (use '|contains|all' list instead)")
         mapping[key] = loader.construct_object(value_node, deep=deep)
@@ -238,8 +241,53 @@ def _undefined_sigma_selections(detection: dict) -> list[str]:
     return missing
 
 
-def validate_sigma_yaml_blocks(text: str) -> list[tuple[bool, str]]:
-    """Validate every fenced YAML block in an assistant reply using StrictNoDupLoader."""
+EXCLUDE_RE = re.compile(r"\b(exclu\w*|except\w*|salvo|ignor\w*|omit\w*|without|sin|filtr\w*|filter\w*)\b", re.I)
+
+
+def _negated_selections(detection: dict) -> list[str]:
+    """Selections that `condition` excludes: `not x`, `not 1 of x*`, `not (x or y)`."""
+    conditions = detection["condition"]
+    names = [str(k) for k in detection if k not in ("condition", "timeframe")]
+    found: list[str] = []
+    for cond in conditions if isinstance(conditions, list) else [conditions]:
+        if re.search(r"\bor\b", re.sub(r"\bnot\s+\([^()]*\)", "", cond), re.I):
+            continue  # the filter may apply to one branch only
+        for m in re.finditer(r"\bnot\s+(?:\(([^()]*)\)|(?:(?:\d+|all|any)\s+of\s+)?([\w*.-]+))", cond, re.I):
+            for token in re.findall(r"[\w*.-]+", m.group(1) or m.group(2) or ""):
+                found += [n for n in names if fnmatch.fnmatchcase(n, token) and n not in found]
+    return found
+
+
+def _excluded_targets(detection: dict, query: str) -> list[str]:
+    """
+    Attack indicators named in the question that a command-line filter of the rule discards on its own.
+    Filters on Image and similar fields are left out: rules for renamed binaries exclude the real one on purpose.
+    """
+    hits: list[str] = []
+    for name in _negated_selections(detection):
+        selection = detection.get(name)
+        # With several fields the filter is narrower than the indicator, e.g. one known parent process
+        if not isinstance(selection, dict) or len(selection) != 1:
+            continue
+        field, values = next(iter(selection.items()))
+        base, *modifiers = str(field).lower().split("|")
+        if base != "commandline" or ("all" in modifiers and isinstance(values, list) and len(values) > 1):
+            continue
+        for value in values if isinstance(values, list) else [values]:
+            for pat, _ in INDICATOR_TO_ATTACK:
+                m = pat.search(str(value))
+                asked = m and re.search(rf"(?<!\w){re.escape(m.group(0))}(?!\w)", query, re.I)
+                # "... excluding schtasks" asks for that filter
+                if asked and not EXCLUDE_RE.search(query[:asked.start()]) and str(value) not in hits:
+                    hits.append(str(value))
+    return hits
+
+
+def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, str]]:
+    """
+    Validate every fenced YAML block in an assistant reply using StrictNoDupLoader.
+    With the user's question, also reject rules whose filter discards what they were asked to detect.
+    """
     results: list[tuple[bool, str]] = []
     for m in YAML_BLOCK_RE.finditer(text):
         block = m.group(1).strip()
@@ -251,11 +299,83 @@ def validate_sigma_yaml_blocks(text: str) -> list[tuple[bool, str]]:
                 results.append((False, "Sigma 'detection' has no 'condition'"))
             elif missing := _undefined_sigma_selections(parsed["detection"]):
                 results.append((False, f"Sigma condition uses undefined selection(s): {', '.join(missing)}"))
+            elif excluded := _excluded_targets(parsed["detection"], query):
+                results.append((False, f"Sigma filter excludes what was asked: {', '.join(excluded)}"))
             else:
                 results.append((True, "STRICT_YAML_OK"))
         except Exception as e:
             results.append((False, str(e)))
     return results
+
+
+@functools.lru_cache(maxsize=4)
+def _name_index(entries: tuple[tuple[str, str], ...]) -> tuple[dict[str, frozenset[str]], re.Pattern[str]]:
+    """Official name -> IDs (some names are shared by several techniques), and one pattern that finds any name."""
+    ids: dict[str, set[str]] = {}
+    for tid, name in entries:
+        ids.setdefault(name.lower(), set()).add(tid)
+    longest_first = sorted(ids, key=lambda n: (-len(n), n))
+    pattern = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, longest_first))})(?!\w)", re.I)
+    return {n: frozenset(s) for n, s in ids.items()}, pattern
+
+
+_PAIR_GAP = re.compile(r"[^\w\n.;)]*")
+_LIST_GAP = re.compile(r"\s*(?:[,/&]|and|or|y|e|o)\s*", re.I)
+_LABEL_END = re.compile(r"\s*(?:$|[^\w\s]|(?:and|or|y|e|o)\b)", re.I)
+
+
+def _mislabeled_ids(text: str, attack_map: dict[str, tuple[str, str]]) -> dict[str, tuple[str, frozenset[str]]]:
+    """
+    IDs written next to the official name of another technique: {cited ID: (that name, its real IDs)}.
+    Only direct pairs count ("T1003.005 - LSASS Memory", "LSASS Memory (T1003.005)"), never names inside a sentence.
+    """
+    index, name_re = _name_index(tuple(sorted((tid, name) for tid, (name, _) in attack_map.items() if name)))
+    wrong: dict[str, tuple[str, frozenset[str]]] = {}
+    for line in text.splitlines():
+        ids = [(m.start(), m.end(), m.group(1).upper()) for m in TID_RE.finditer(line)]
+        if not ids:
+            continue
+        names = [(m.start(), m.end(), m.group(0), index[m.group(0).lower()]) for m in name_re.finditer(line)]
+        # "OS Credential Dumping: LSASS Memory" is one label, and its last part is the specific one
+        labels: list[tuple[int, int, str, frozenset[str]]] = []
+        for n in names:
+            prev = labels[-1] if labels else None
+            joined = prev and re.fullmatch(r"\s*[:/>-]\s*", line[prev[1]:n[0]])
+            if joined and any(i.split(".")[0] in prev[3] for i in n[3]):
+                labels[-1] = (prev[0], n[1], n[2], n[3])
+            else:
+                labels.append(n)
+
+        def is_gap(start: int, end: int) -> bool:
+            return start <= end and _PAIR_GAP.fullmatch(line, start, end) is not None
+
+        taken = {
+            label for label in labels for i in ids
+            if i[2] in label[3] and (is_gap(i[1], label[0]) or is_gap(label[1], i[0]))
+        }
+        for k, (start, end, tid) in enumerate(ids):
+            # Its own name, or its parent's: "T1003.005 - OS Credential Dumping: MS-CASH" is not wrong
+            own = {tid, tid.split(".")[0]}
+            if any(own & label[3] and (is_gap(end, label[0]) or is_gap(label[1], start)) for label in labels):
+                continue
+            # "T1003.001 and T1003.002: LSASS Memory and ...": the order of the names is not certain
+            if (k and _LIST_GAP.fullmatch(line, ids[k - 1][1], start)) or (
+                k + 1 < len(ids) and _LIST_GAP.fullmatch(line, end, ids[k + 1][0])
+            ):
+                continue
+            opens_line = not re.search(r"\w", line[:start])
+            for label in labels:
+                after = is_gap(end, label[0]) and _LABEL_END.match(line, label[1])
+                comma = "," in line[end:label[0]]
+                before = is_gap(label[1], start) and "," not in line[label[1]:start]
+                if (after and (opens_line or not comma) and (label not in taken or (opens_line and not comma))) or (
+                    before and label not in taken
+                ):
+                    # A parent technique cited for one of its sub-techniques is less specific, not wrong
+                    if tid not in {i.split(".")[0] for i in label[3]}:
+                        wrong.setdefault(tid, (label[2], label[3]))
+                    break
+    return wrong
 
 
 def verify_and_annotate_attack_ids(
@@ -266,7 +386,8 @@ def verify_and_annotate_attack_ids(
     """
     Deterministically audit every MITRE ATT&CK ID emitted by the LLM against official STIX.
     Catches sibling sub-technique mismatches (e.g., model writes 'T1003.002 — LSASS Memory'
-    when STIX defines T1003.002 = 'Security Account Manager' and LSASS Memory = 'T1003.001').
+    when STIX defines T1003.002 = 'Security Account Manager' and LSASS Memory = 'T1003.001'),
+    and any other ID written next to the official name of a different technique.
     """
     warnings: list[str] = []
     cited_ids = sorted({m.upper() for m in TID_RE.findall(answer)})
@@ -280,9 +401,26 @@ def verify_and_annotate_attack_ids(
             expected_from_text.update(tids)
 
     corrections: list[str] = []
+    plain = re.sub(r"[*`]", "", answer)  # Markdown emphasis can split an official name
+    mislabeled = _mislabeled_ids(plain, attack_map)
     # The built-in fallback is a small subset: without the full STIX map, "not listed" does not mean "does not exist"
     has_full_map = len(attack_map) > len(BUILTIN_ATTACK)
     for tid in cited_ids:
+        if tid in mislabeled:
+            real_ids = mislabeled[tid][1]
+            real = "/".join(sorted(real_ids))
+            label, label_tac = attack_map[min(real_ids)]
+            known = f" ({attack_map[tid][0]})" if tid in attack_map else ""
+            is_a = (
+                f"`{tid}` corresponde oficialmente a *{attack_map[tid][0]}* (`{attack_map[tid][1]}`)"
+                if known else f"`{tid}` no es *{label}*"
+            )
+            warnings.append(f"Mismatch: {tid}{known} -> corrected to {real} ({label})")
+            corrections.append(
+                f"- **Corrección STIX verificada:** {is_a}; "
+                f"para *{label}* el ID oficial correcto es **`{real}`** (`{label_tac}`)."
+            )
+            continue
         if tid not in attack_map:
             if not has_full_map:
                 warnings.append(f"Unverified ATT&CK ID {tid} (offline fallback list)")
@@ -294,16 +432,11 @@ def verify_and_annotate_attack_ids(
         # Check if an adjacent sub-technique under the SAME parent (e.g. T1003.*) is strongly indicated
         parent = tid.split(".")[0]
         siblings = [e for e in expected_from_text if e.startswith(parent + ".") and e != tid]
-        name_matches = official_name.lower() in answer.lower()
-        parent_name = re.escape(attack_map.get(parent, ("", ""))[0])
+        if official_name.lower() in plain.lower() or tid in expected_from_text:
+            continue
         for exp_id in sorted(siblings):
-            # "T1003.005 - LSASS Memory" is wrong even if the right ID is cited elsewhere
-            exp_label = re.escape(attack_map[exp_id][0])
-            sep = r"[^\w\n,;.)]*"  # stop at a new item: in "SAM (T1003.002), LSASS Memory (T1003.001)" both are right
-            mislabeled = re.search(rf"\b{re.escape(tid)}\b{sep}(?:{parent_name}{sep})?{exp_label}(?!\w)", answer, re.I)
-            # Without that label, trust an ID that the text supports or that is cited next to the expected one
-            unsupported = not name_matches and tid not in expected_from_text and exp_id not in cited_ids
-            if mislabeled or unsupported:
+            # Trust an ID that is cited next to the expected one
+            if exp_id not in cited_ids:
                 exp_name, exp_tac = attack_map[exp_id]
                 warnings.append(f"Mismatch: {tid} ({official_name}) -> corrected to {exp_id} ({exp_name})")
                 corrections.append(

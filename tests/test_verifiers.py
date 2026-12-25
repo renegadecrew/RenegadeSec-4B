@@ -1,6 +1,7 @@
 import base64
 import pathlib
 import sys
+import time
 
 import pytest
 
@@ -175,3 +176,132 @@ def test_decoder_accepts_every_powershell_flag_form(flag):
 
 def test_decoder_ignores_flag_inside_a_word():
     assert safe_decode_ps_enc("install some-e QUJDREVGR0hJSktMTU5P") == []
+
+
+# Small extract of the official catalog, with techniques the built-in list does not have
+STIX = {
+    **BUILTIN_ATTACK,
+    "T1021.004": ("SSH", "lateral-movement"),
+    "T1110": ("Brute Force", "credential-access"),
+    "T1110.001": ("Password Guessing", "credential-access"),
+    "T1543.002": ("Systemd Service", "persistence"),
+    "T1583.005": ("Botnet", "resource-development"),
+    "T1584.005": ("Botnet", "resource-development"),
+}
+
+
+@pytest.mark.parametrize("ans, cited, real", [
+    # Real answers of the model without the STIX hint
+    ("**T1558.002 \u2014 OS Credential Dumping: LSASS Memory** (T\u00e1ctica: `Credential Access`).", "T1558.002", "T1003.001 (LSASS Memory)"),
+    ("**T1558.003 \u2014 OS Credential Dumping: Security Account Manager**", "T1558.003", "T1003.002 (Security Account Manager)"),
+    ("**T1003.001 \u2014 OS Credential Dumping: NTDS**", "T1003.001", "T1003.003 (NTDS)"),
+    ("**T1552.003 \u2014 DCSync** (Tactic: `Credential Access`).", "T1552.003", "T1003.006 (DCSync)"),
+    ("**T1558.003 \u2014 AS-REP Roasting**", "T1558.003", "T1558.004 (AS-REP Roasting)"),
+    ("**T1543.002 \u2014 Scheduled Task** (Tactic: `Persistence`).", "T1543.002", "T1053.005 (Scheduled Task)"),
+    # Other ways to write the pair
+    ("LSASS Memory (T1003.005). Referencia: T1003.001.", "T1003.005", "T1003.001 (LSASS Memory)"),
+    ("T1003.005, LSASS Memory. Reference ID: T1003.001.", "T1003.005", "T1003.001 (LSASS Memory)"),
+    ("| T1110 | DCSync |", "T1110", "T1003.006 (DCSync)"),
+    ("T1110 \u2014 Botnet", "T1110", "T1583.005/T1584.005 (Botnet)"),
+])
+def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
+    annotated, warns = verify_and_annotate_attack_ids(ans, "", STIX)
+    known = f" ({STIX[cited][0]})" if cited in STIX else ""
+    assert warns == [f"Mismatch: {cited}{known} -> corrected to {real}"]
+    assert f"**`{real.split(' ')[0]}`**" in annotated
+
+
+@pytest.mark.parametrize("query, ans", [
+    ("lsass and mscash", "T1003.005 (OS Credential Dumping: MS-CASH)"),
+    ("lsass and mscash", "LSASS Memory: T1003.001 \u2014 Cached Domain Credentials: T1003.005"),
+    ("lsass and mscash", "T1003.001 LSASS Memory \u2014 T1003.005 Cached Domain Credentials"),
+    ("lsass", "T1003.002 \u2014 Security **Account** Manager"),
+    ("lsass", "T1003.002, LSASS Memory (T1003.001)"),
+    ("lsass", "T1003.001 and T1003.002: LSASS Memory and Security Account Manager."),
+    ("", "T1003.005 \u2014 OS Credential Dumping"),
+    ("", "T1110 \u2014 Password Guessing"),
+    ("", "T1110.001 \u2014 Brute Force: SSH"),
+    ("", "T1110 is often followed by DCSync"),
+])
+def test_attack_correct_or_uncertain_pair_is_not_corrected(query, ans):
+    assert verify_and_annotate_attack_ids(ans, query, STIX) == (ans, [])
+
+
+def test_attack_every_official_pair_is_accepted():
+    for tid, (name, _) in STIX.items():
+        for ans in (f"{tid} \u2014 {name}", f"{name} ({tid})", f"| {tid} | {name} |"):
+            assert verify_and_annotate_attack_ids(ans, "", STIX) == (ans, [])
+
+
+def test_attack_long_separator_is_checked_quickly():
+    without_parent = {k: v for k, v in BUILTIN_ATTACK.items() if k != "T1003"}
+    start = time.perf_counter()
+    verify_and_annotate_attack_ids("T1003.002 " + "-" * 20000 + "x", "lsass", without_parent)
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize("query, tid", [
+    ("Exact ATT&CK ID for AS-REP roasting?", "T1558.004"),
+    ("ASREPRoasting", "T1558.004"),
+    ("AS-REP-roast", "T1558.004"),
+    ("Mapea Kerberoasting a ATT&CK", "T1558.003"),
+    ("a kerberoasted account", "T1558.003"),
+])
+def test_attack_hint_recognises_roasting_forms(query, tid):
+    assert [h.split("]")[0] for h in suggest_attack_candidates(query, BUILTIN_ATTACK)] == [f"- [{tid}"]
+
+
+def test_attack_hint_ignores_similar_words():
+    assert suggest_attack_candidates("coffee roasting report", BUILTIN_ATTACK) == []
+
+
+SELF_DEFEATING = """```yaml
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    CommandLine|contains: MiniDump
+  filter_main:
+    {field}:
+    - comsvcs.dll
+    - backup.dll
+  condition: {condition}
+```"""
+
+
+@pytest.mark.parametrize("condition", ["selection and not filter_main", "selection and not 1 of filter_*", "selection and not (filter_main)"])
+def test_sigma_filter_that_discards_the_requested_attack_is_rejected(condition):
+    rule = SELF_DEFEATING.format(field="CommandLine|contains", condition=condition)
+    assert validate_sigma_yaml_blocks(rule, "Detecta el volcado de LSASS con comsvcs.dll") == [
+        (False, "Sigma filter excludes what was asked: comsvcs.dll")
+    ]
+
+
+@pytest.mark.parametrize("field, condition, query", [
+    ("CommandLine|contains", "selection and not filter_main", ""),
+    ("CommandLine|contains", "selection and not filter_main", "Detecta volcados de memoria"),
+    ("CommandLine|contains", "selection and not filter_main", "Detecta MiniDump, excluyendo comsvcs.dll"),
+    ("CommandLine|contains", "selection and filter_main", "volcado con comsvcs.dll"),
+    ("CommandLine|contains", "filter_main or (selection and not filter_main)", "volcado con comsvcs.dll"),
+    ("CommandLine|contains|all", "selection and not filter_main", "volcado con comsvcs.dll"),
+    ("ImageLoaded|endswith", "selection and not filter_main", "comsvcs.dll renombrada"),
+])
+def test_sigma_legitimate_filter_is_accepted(field, condition, query):
+    rule = SELF_DEFEATING.format(field=field, condition=condition)
+    assert validate_sigma_yaml_blocks(rule, query) == [(True, "STRICT_YAML_OK")]
+
+
+def test_sigma_selection_named_like_a_yaml_boolean():
+    rule = "```yaml\nlogsource:\n  product: windows\ndetection:\n  selection:\n    Image: a\n  on:\n    User: x\n  condition: {}\n```"
+    assert validate_sigma_yaml_blocks(rule.format("selection and on")) == [(True, "STRICT_YAML_OK")]
+    assert validate_sigma_yaml_blocks(rule.format("selection and off")) == [(False, "Sigma condition uses undefined selection(s): off")]
+
+
+@pytest.mark.parametrize("condition, expected", [
+    ("1", "Sigma 'detection' has no 'condition'"),
+    ("1 of missing*", "Sigma condition uses undefined selection(s): missing*"),
+])
+def test_sigma_condition_without_text_or_match_is_rejected(condition, expected):
+    rule = f"```yaml\nlogsource:\n  product: windows\ndetection:\n  selection:\n    Image: a\n  condition: {condition}\n```"
+    assert validate_sigma_yaml_blocks(rule) == [(False, expected)]
