@@ -225,6 +225,7 @@ def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
     ("lsass", "T1003.002 \u2014 Security **Account** Manager"),
     ("lsass", "T1003.002, LSASS Memory (T1003.001)"),
     ("lsass", "T1003.001 and T1003.002: LSASS Memory and Security Account Manager."),
+    ("lsass", "Security Account Manager and LSASS Memory: T1003.002 and T1003.001"),
     ("lsass and reg save hklm\\sam", "SAM: T1003.002 \u2014 LSASS Memory: T1003.001"),
     ("", "T1003.005 \u2014 OS Credential Dumping"),
     # A file is not the technique of the same name
@@ -237,6 +238,12 @@ def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
     ("", "T1218.011, T1003.001 (Rundll32, LSASS dump)"),
     ("ntds.dit", "T1003.003, T1003.006: ntds.dit, DCSync"),
     ("", "T1003.001 and T1003.003: LSASS Memory dump and ntds.dit copy"),
+    ("", "T1003.001 and T1021.004: LSASS Memory (dump) and PS"),
+    # The parent technique is named first
+    ("lsass", "| T1003.001 | OS Credential Dumping | LSASS Memory |"),
+    ("lsass and mscash", "OS Credential Dumping: T1003.005 \u2014 LSASS Memory: T1003.001"),
+    ("", "| OS Credential Dumping | T1003.003 | NTDS | \u2014 T1003.002 \u2014 SAM"),
+    ("", "T1053.005 \u2014 Scheduled Task \u2014 Scheduled Task: T1053.005 \u2014 Scheduled Task (T1053.005) \u2014 Mshta: T1218.005"),
     ("", "T1110 \u2014 LSASS Memory access with guessed passwords"),
     ("", "T1110 \u2014 Password Guessing"),
     ("", "T1110.001 \u2014 Brute Force: SSH"),
@@ -293,6 +300,8 @@ def test_attack_long_separator_is_checked():
     ("lsass", "T1003.005 \u2014 OS Credential Dumping (LSASS Memory technique). See T1003.001."),
     ("lsass and ntds.dit", "NTDS: T1003.003, T1003.005 \u2014 LSASS Memory"),
     ("", "NTDS technique: T1003.003, T1003.005 \u2014 LSASS Memory"),
+    ("lsass and mscash", "OS Credential Dumping: T1003.005 \u2014 LSASS Memory technique. See T1003.001."),
+    ("lsass", "| T1003.005 | OS Credential Dumping | LSASS Memory |"),
     ("", "OS Credential Dumping (NTDS): T1003.003 and T1003.005 (LSASS Memory)"),
     ("", "T1003.006 \u2014 DCSync and NTDS: T1003.003 and T1003.005: LSASS Memory"),
     ("", "T1003.003 and T1003.005: NTDS and LSASS Memory"),
@@ -306,7 +315,19 @@ def test_attack_sibling_pair_inside_a_sentence_is_corrected(query, ans):
     assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
 
 
-@pytest.mark.parametrize("second", ["LSASS Memory", "OS Credential Dumping (LSASS Memory)"])
+@pytest.mark.parametrize("ans", [
+    "T1003.001 and T1003.003: NTDS and LSASS Memory",
+    "NTDS and LSASS Memory: T1003.001 and T1003.003",
+])
+def test_attack_swapped_list_is_corrected(ans):
+    _, warns = verify_and_annotate_attack_ids(ans, "", STIX)
+    assert warns == [
+        "Mismatch: T1003.001 (LSASS Memory) -> corrected to T1003.003 (NTDS)",
+        "Mismatch: T1003.003 (NTDS) -> corrected to T1003.001 (LSASS Memory)",
+    ]
+
+
+@pytest.mark.parametrize("second", ["LSASS Memory", "OS Credential Dumping (LSASS Memory)", "OS Credential Dumping | LSASS Memory |"])
 def test_attack_every_wrong_name_of_an_id_is_corrected(second):
     _, warns = verify_and_annotate_attack_ids(f"T1003.005 \u2014 DCSync\nT1003.005 \u2014 {second}", "", STIX)
     assert warns == [
@@ -409,6 +430,9 @@ def test_sigma_filter_narrower_than_the_attack_is_accepted(field, value):
     ("Detecta MiniDump sin excluir comsvcs.dll", False),
     ("Exclude comsvcs.dll for backups; detect comsvcs.dll elsewhere", False),
     ("Exclude backup.dll and include comsvcs.dll", False),
+    ("Detect MiniDump; exclude commands including comsvcs.dll", True),
+    ("Detect MiniDump; exclude commands that include comsvcs.dll", True),
+    ("Detect activity excluding benign parent processes, with coverage for comsvcs.dll", False),
 ])
 def test_sigma_filter_requested_by_the_user_is_accepted(query, accepted):
     expected = (True, "STRICT_YAML_OK") if accepted else (False, "Sigma filter excludes what was asked: comsvcs.dll")
@@ -419,6 +443,12 @@ def test_sigma_filter_on_a_technique_name_is_accepted():
     # The attack can run without writing "Kerberoasting" in the command line
     rule = filter_rule("selection and not filter_main", value="Kerberoasting")
     assert validate_sigma_yaml_blocks(rule, "Detect Kerberoasting") == [(True, "STRICT_YAML_OK")]
+
+
+def test_sigma_filter_is_accepted_if_the_target_is_in_another_field():
+    # The image load can still be detected if the command line does not name the file
+    rule = filter_rule("selection and not filter_main").replace("CommandLine|contains: MiniDump", "ImageLoaded|endswith: comsvcs.dll")
+    assert validate_sigma_yaml_blocks(rule, "Detect ImageLoaded comsvcs.dll") == [(True, "STRICT_YAML_OK")]
 
 
 @pytest.mark.parametrize("name, expected", [
@@ -480,6 +510,8 @@ def test_sigma_condition_without_text_or_match_is_rejected(condition, expected):
 @pytest.mark.parametrize("query, ans, expected", [
     ("", "**T1003.001 \u2014 OS Credential Dumping: LSASS Memory**", "OK"),
     ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1003.001", "OK"),
+    ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1003\n- attack.t1003.001", "OK"),
+    ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1110\n- attack.t1003.001", "UNVERIFIED(T1110 is officially Brute Force)"),
     ("What is CVE-2025-5777?", "[CVE-2025-5777] is an OOB memory read.", "NO ATT&CK ID"),
     ("", "T1110 \u2014 LSASS Memory", "CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory))"),
     # Real answers with a wrong ID and an invented or extended name
@@ -488,6 +520,9 @@ def test_sigma_condition_without_text_or_match_is_rejected(condition, expected):
     ("", "**T1558.003 \u2014 Domain Controller Object Dumping** (covers NTDS/SAM/DCSync).",
      "UNVERIFIED(T1558.003 is officially Kerberoasting)"),
     ("", "T1003.006 \u2014 OS Credential Dumping", "UNVERIFIED(T1003.006 is officially DCSync)"),
+    # A correction to T1110.001 says nothing about T1110
+    ("", "T1021.004 \u2014 Password Guessing. T1110.001 and T1110.",
+     "CORRECTED(Mismatch: T1021.004 (SSH) -> corrected to T1110.001 (Password Guessing)), UNVERIFIED(T1110 is officially Brute Force)"),
     ("", "T1110 \u2014 LSASS Memory. T1021.004 too.",
      "CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory)), UNVERIFIED(T1021.004 is officially SSH)"),
 ])

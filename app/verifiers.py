@@ -243,7 +243,11 @@ def _undefined_sigma_selections(detection: dict) -> list[str]:
 
 EXCLUDE_RE = re.compile(r"\b(exclu\w*|except\w*|salvo|ignor\w*|omit\w*|without|sin|filtr\w*|filter\w*)\b", re.I)
 # Words that start a new request, so an earlier "excluding" no longer applies
-DETECT_RE = re.compile(r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|inclu\w*|but|pero)\b", re.I)
+# ("exclude commands including X" is still one exclusion, but "and include X" is a new request)
+DETECT_RE = re.compile(
+    r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|cover\w*|cubr\w*|cobertura|but|pero|"
+    r"(?:and|y|e|also|tambi[e\u00e9]n)\s+inclu(?:de|ye|ya|ir))\b", re.I,
+)
 # Text that the requested command line itself contains. Technique names and targets such as lsass are not:
 # a rule that filters out the word "Kerberoasting" can still detect the attack.
 LITERAL_RE = re.compile(
@@ -354,6 +358,26 @@ def _asks_for(query: str, indicator: str) -> bool:
     return False
 
 
+def _other_field_values(detection: dict) -> str:
+    """Text of every value that the rule looks for in a field other than CommandLine, in lower case."""
+    found: list[str] = []
+
+    def walk(node: object, field: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                walk(value, str(key).lower().split("|")[0])
+        elif isinstance(node, list):
+            for value in node:
+                walk(value, field)
+        elif field not in ("", "commandline"):
+            found.append(str(node).lower())
+
+    for name, selection in detection.items():
+        if name not in ("condition", "timeframe"):
+            walk(selection, "")
+    return "\n".join(found)
+
+
 def _excluded_targets(detection: dict, query: str) -> list[str]:
     """
     Attack indicators named in the question that a command-line filter of the rule discards on its own.
@@ -361,6 +385,8 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
     """
     conditions = detection["condition"]
     names = [str(k) for k in detection if k not in ("condition", "timeframe")]
+    # A rule that looks for ImageLoaded: comsvcs.dll still matches if the command line does not name the file
+    elsewhere = _other_field_values(detection)
     hits: list[str] = []
     for name in names:
         selection = detection.get(name)
@@ -382,7 +408,9 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
         for value in map(str, values):
             anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
             indicator = value.strip("*")  # quotes, spaces or a path make the filter narrower
-            if anywhere and LITERAL_RE.fullmatch(indicator) and _asks_for(query, indicator) and value not in hits:
+            if not anywhere or not LITERAL_RE.fullmatch(indicator) or indicator.lower() in elsewhere:
+                continue
+            if _asks_for(query, indicator) and value not in hits:
                 hits.append(value)
     return hits
 
@@ -442,8 +470,8 @@ _LABEL_END = re.compile(r"\s*(?:$|(?!\.\w)[^\w\s]|(?:and|or|y|e|o)\b)", re.I)
 _TECHNIQUE_AFTER = re.compile(r"\.dit\b|\s+(?:sub-?)?(?:technique|t[e\u00e9]cnica)s?\b", re.I)
 _TECHNIQUE_BEFORE = re.compile(r"\b(?:sub-?)?(?:technique|t[e\u00e9]cnica)\s+$", re.I)
 # Another item of a list, written with a name that is not the official one: "NTDS and SAM", "MS-CASH, DCSync"
-_OTHER_ITEM_AFTER = re.compile(r"\s*(?:[/&]|\b(?i:and|or|y|e|o)\b|,(?=\s*(?:[A-Z]|\w+[.-]\w)))\s*\w")
-_OTHER_ITEM_BEFORE = re.compile(r"\w\s*(?:[,/&]|\b(?:and|or|y|e|o)\b)\s*$", re.I)
+_OTHER_ITEM_AFTER = re.compile(r"(?:\s*\([^()\n]*\)|(?:\s+\w+){0,2}?)\s*(?:[/&]|\b(?i:and|or|y|e|o)\b|,(?=\s*(?:[A-Z]|\w+[.-]\w)))\s*\w")
+_OTHER_ITEM_BEFORE = re.compile(r"[\w)]\s*(?:[,/&]|\b(?:and|or|y|e|o)\b)\s*$", re.I)
 # "SAM: T1003.002" or "SAM (T1003.002": the ID already has a name, although not the official one
 _NAMED_BEFORE = re.compile(r"\w\W*[:=(]\W*$")
 
@@ -502,11 +530,12 @@ def _listed_ids(line: str, ids: list, labels: list, after_id: list, before_id: l
         if len(names) < 2 and not more:
             continue
         edge, near = (ids[last], names[0]) if after else (ids[run[0]], names[-1])
-        if edge[2] in near[3] or all(any(ids[k][2] in label[3] for label in names) for k in run):
+        named = _NAMED_BEFORE.search(line[:names[0][0] if before else ids[run[0]][0]])
+        if not more and not named and len(names) == len(run):
+            found.update(zip(run, names))
+        elif edge[2] in near[3] or all(any(ids[k][2] in label[3] for label in names) for k in run):
             found.update({k: None for k in run})
-        elif (len(names) < len(run) if more else len(names) == len(run)) and not _NAMED_BEFORE.search(
-            line[:names[0][0] if before else ids[run[0]][0]]
-        ):
+        elif more and not named and len(names) < len(run):
             # Names that are not official leave their ID without a conclusion
             found.update({k: None for k in run})
             found.update(zip(run, names) if after else zip(reversed(run), reversed(names)))
@@ -540,7 +569,7 @@ def _mislabeled_ids(
             prev = labels[-1] if labels else None
             if word := _TECHNIQUE_BEFORE.search(line, prev[1] if prev else 0, start):
                 start = word.start()
-            joined = prev and re.fullmatch(r"\s*[:/>(-]\s*", line[prev[1]:start])
+            joined = prev and re.fullmatch(r"\s*[^\w\s,;.)]+\s*", line[prev[1]:start])
             if joined and any(i.split(".")[0] in prev[3] for i in real_ids):
                 start = labels.pop()[0]
                 if line.count("(", start, end) > line.count(")", start, end) and (close := re.compile(r"\s*\)").match(line, end)):
@@ -561,28 +590,37 @@ def _mislabeled_ids(
         before_id = [n if n and is_gap(n[1], i[0]) else None for i, n in zip(ids, before_id)]
         # When IDs and names alternate and none is left over, the first one tells which name goes with each ID
         order = "".join(kind for _, kind in sorted([(i[0], "I") for i in ids] + [(n[0], "N") for n in labels]))
-        if len(ids) > 1 and order == "IN" * len(ids) and not _NAMED_BEFORE.search(line[:ids[0][0]]):
+        # "OS Credential Dumping: T1003.003 - NTDS" starts with the parent, so there the first one tells nothing
+        parent_first = before_id[0] and after_id[0] and ids[0][2] not in before_id[0][3] and ids[0][2] in after_id[0][3]
+        if len(ids) > 1 and order == "IN" * len(ids) and all(after_id) and not _NAMED_BEFORE.search(line[:ids[0][0]]):
             before_id = [None] * len(ids)
-        elif len(ids) > 1 and order == "NI" * len(ids):
+        elif len(ids) > 1 and order == "NI" * len(ids) and all(before_id) and not parent_first:
             after_id = [None] * len(ids)
         taken = {n for i, *near in zip(ids, after_id, before_id) for n in near if n and i[2] in n[3]}
         listed = _listed_ids(line, ids, labels, after_id, before_id)
         for k, (start, end, tid) in enumerate(ids):
-            # A name that already follows the same ID belongs to that pair, not to this one
-            used = any(ids[j][2] == tid and after_id[j] is before_id[k] for j in range(k))
-            if (after_id[k] and is_own(tid, after_id[k])) or (before_id[k] and not used and is_own(tid, before_id[k])):
-                continue
-            if k in listed:
+            if listed.get(k):
                 name = listed[k]
-                if name and not is_own(tid, name) and tid not in {i.split(".")[0] for i in name[3]}:
+                if not is_own(tid, name) and tid not in {i.split(".")[0] for i in name[3]}:
                     found = wrong.setdefault(tid, [])
                     if name[3] not in found:
                         found.append(name[3])
                 continue
+            # A name that already follows the same ID belongs to that pair, not to this one
+            used = any(
+                ids[j][2] == tid and after_id[j] is before_id[k] and not (before_id[j] and tid in before_id[j][3])
+                for j in range(k)
+            )
+            near = [n for n in (after_id[k], None if used else before_id[k]) if n]
+            # The parent's name supports the ID only if the name on its other side does not contradict it
+            if any(tid in n[3] for n in near) or (near and all(is_own(tid, n) for n in near)) or k in listed:
+                continue
             opens_line = not re.search(r"\w", line[:start])
             # In "SAM: T1003.002 - LSASS Memory: T1003.001" each ID follows its name
             named_before = not opens_line and re.search(r"[:=(]\W*$", line[:start])
-            for label in filter(None, (before_id[k], after_id[k])):
+            for label in near:
+                if is_own(tid, label):
+                    continue
                 # "LSASS Memory dump" may be prose, unless an indicator points to that sibling technique
                 sibling = any(i in expected and i.split(".")[0] == tid.split(".")[0] for i in label[3])
                 after = label is after_id[k] and (sibling or _LABEL_END.match(line, label[1]))
@@ -684,10 +722,13 @@ def stix_badge(answer: str, query: str, warnings: list[str], attack_map: dict[st
         return " | STIX check: NO ATT&CK ID"
     plain = re.sub(r"[*`]", "", answer)
     asked = {tid for pat, tids in INDICATOR_TO_ATTACK if pat.search(query) for tid in tids}
+    # A rule tagged with T1003 and T1003.001 needs no separate support for the parent technique
+    asked |= {tid.split(".")[0] for tid in asked if tid in cited}
     corrected = [w for w in warnings if not w.startswith("Unverified")]
     unverified = [w for w in warnings if w.startswith("Unverified")]
+    covered = {tid.upper() for w in corrected for tid in TID_RE.findall(w)}
     for tid in cited:
-        if tid not in attack_map or tid in asked or any(re.search(rf"\b{re.escape(tid)}\b", w) for w in corrected):
+        if tid not in attack_map or tid in asked or tid in covered:
             continue
         name = attack_map[tid][0]
         if not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", plain, re.I):
