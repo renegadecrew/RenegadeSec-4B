@@ -1,0 +1,22 @@
+name: Proposal
+description: A rule, a catalog or an improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem it solves
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: For a rule, include one case that triggers it and a similar one that does not.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source and license
+      description: Needed if the proposal adds data or a catalog.

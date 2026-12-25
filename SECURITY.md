@@ -1,38 +1,36 @@
-# Política de seguridad
+# Security policy
 
-*Reports are welcome in English or Spanish.*
+## Supported versions
 
-## Versiones con soporte
+Fixes go to the `main` branch and the latest published version, `v1.0`.
 
-Se corrigen la rama `main` y la versión publicada más reciente, `v1.0`.
+## How to report a vulnerability
 
-## Cómo informar de una vulnerabilidad
+**Do not open a public issue or pull request.** Use [GitHub's private report](https://github.com/renegadecrew/RenegadeSec-4B/security/advisories/new).
 
-**No abras un issue ni un PR público.** Usa el [informe privado de GitHub](https://github.com/renegadecrew/RenegadeSec-4B/security/advisories/new).
+Include, if you can:
 
-Incluye, si puedes:
+- The affected commit or version.
+- The exact input or steps to reproduce it.
+- The result you get and its impact.
 
-- El commit o la versión afectada.
-- La entrada o los pasos exactos para reproducirlo.
-- El resultado que obtienes y su impacto.
+Do not include personal data, real credentials or third-party information.
 
-No incluyas datos personales, credenciales reales ni información de terceros.
+This is a volunteer project and it does not guarantee a response time. When a fix is ready, it is published with credit to the reporter if they want it.
 
-Este es un proyecto voluntario y no garantiza un plazo de respuesta. Cuando haya un arreglo, se publicará con reconocimiento a quien informó, si así lo desea.
+## What counts as a vulnerability
 
-## Qué se considera una vulnerabilidad
+- Code execution or file access through the application, the verifiers or the scripts.
+- Execution of content that the PowerShell decoder should only show as text.
+- An input that hangs the application with little effort, for example through a regular expression.
+- Prompt injection, from the user or from retrieved records, that overrides the system rules or the verifiers.
+- Exposure of keys, tokens or other people's data.
 
-- Ejecución de código o acceso a archivos a través de la aplicación, los verificadores o los scripts.
-- Ejecución del contenido que el decodificador de PowerShell solo debe mostrar como texto.
-- Una entrada que bloquee la aplicación con poco esfuerzo, por ejemplo mediante una expresión regular.
-- Inyección de instrucciones, desde el usuario o desde los registros recuperados, que anule las reglas del sistema o los verificadores.
-- Exposición de claves, tokens o datos de otras personas.
+## What belongs in a regular issue
 
-## Qué va en un issue normal
+- A wrongly corrected ATT&CK ID, a wrongly validated Sigma rule or an inaccurate model answer. Use the **Wrong verdict** template.
+- Errors in external sources such as SigmaHQ or MITRE. Report them to their own project.
 
-- Un ID de ATT&CK mal corregido, una regla Sigma mal validada o una respuesta imprecisa del modelo. Usa la plantilla **Veredicto equivocado**.
-- Fallos en las fuentes externas, como SigmaHQ o MITRE. Infórmalos en su propio proyecto.
+## Responsible use
 
-## Uso responsable
-
-RenegadeSec es una herramienta de defensa y aprendizaje. Revisa cada regla y cada resultado antes de usarlo en producción.
+RenegadeSec is a tool for defense and learning. Review every rule and every result before using it in production.

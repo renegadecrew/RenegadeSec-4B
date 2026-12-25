@@ -1,21 +1,21 @@
-<!-- Puedes escribir en español o en inglés. Borra lo que no aplique. -->
+<!-- Remove what does not apply. -->
 
-## Qué cambia
+## What changes
 
-<!-- El comportamiento observable y el motivo. Enlaza el issue si existe: Closes #123 -->
+<!-- The observable behavior and the reason. Link the issue if there is one: Closes #123 -->
 
-## Cómo lo probé
+## How I tested it
 
-<!-- Comandos ejecutados y su resultado. Si algo no se probó, indícalo. -->
+<!-- Commands you ran and their result. Say so if something was not tested. -->
 
-## Límites
+## Limits
 
-<!-- Casos que quedan fuera o riesgos conocidos. -->
+<!-- Cases left out or known risks. -->
 
-## Lista de comprobación
+## Checklist
 
-- [ ] `pytest tests` pasa en mi equipo.
-- [ ] Si cambié un verificador, añadí un caso que activa la regla y otro parecido que no.
-- [ ] Ningún veredicto depende solo del texto del modelo.
-- [ ] Las cifras del README coinciden con `eval/`.
-- [ ] No hay claves, datos personales ni archivos ajenos al cambio.
+- [ ] `pytest tests` passes on my machine.
+- [ ] If I changed a verifier, I added a case that triggers the rule and a similar one that does not.
+- [ ] No verdict depends on the model's text alone.
+- [ ] README figures match `eval/`.
+- [ ] There are no keys, personal data or unrelated files.
