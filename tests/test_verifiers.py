@@ -1,7 +1,6 @@
 import base64
 import pathlib
 import sys
-import time
 
 import pytest
 
@@ -225,7 +224,9 @@ def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
     ("lsass", "T1003.002 \u2014 Security **Account** Manager"),
     ("lsass", "T1003.002, LSASS Memory (T1003.001)"),
     ("lsass", "T1003.001 and T1003.002: LSASS Memory and Security Account Manager."),
+    ("lsass and reg save hklm\\sam", "SAM: T1003.002 \u2014 LSASS Memory: T1003.001"),
     ("", "T1003.005 \u2014 OS Credential Dumping"),
+    ("", "T1110 \u2014 LSASS Memory access with guessed passwords"),
     ("", "T1110 \u2014 Password Guessing"),
     ("", "T1110.001 \u2014 Brute Force: SSH"),
     ("", "T1110 is often followed by DCSync"),
@@ -266,12 +267,29 @@ def test_attack_every_official_pair_is_accepted():
             assert verify_and_annotate_attack_ids(ans, "", STIX) == (ans, [])
 
 
-def test_attack_long_separator_is_checked_quickly():
+def test_attack_long_separator_is_checked():
+    # With quadratic backtracking this input takes minutes and the CI job times out
     without_parent = {k: v for k, v in BUILTIN_ATTACK.items() if k != "T1003"}
-    start = time.perf_counter()
-    _, warns = verify_and_annotate_attack_ids("T1003.002 " + "-" * 20000 + "x", "lsass", without_parent)
+    _, warns = verify_and_annotate_attack_ids("T1003.002 " + "-" * 100000 + "x", "lsass", without_parent)
     assert warns == ["Mismatch: T1003.002 (Security Account Manager) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
-    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize("query, ans", [
+    ("lsass and mscash", "T1003.005 (LSASS Memory dump)"),
+    ("lsass", "T1003.005 - LSASS Memory technique. See T1003.001."),
+    ("comsvcs.dll MiniDump on lsass.exe", "Use T1003.005 \u2014 LSASS Memory (T1003.001)."),
+])
+def test_attack_sibling_pair_inside_a_sentence_is_corrected(query, ans):
+    _, warns = verify_and_annotate_attack_ids(ans, query, STIX)
+    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
+
+
+def test_attack_every_wrong_name_of_an_id_is_corrected():
+    _, warns = verify_and_annotate_attack_ids("T1003.005 \u2014 DCSync\nT1003.005 \u2014 LSASS Memory", "", STIX)
+    assert warns == [
+        "Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.006 (DCSync)",
+        "Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)",
+    ]
 
 
 @pytest.mark.parametrize("query, tid", [
@@ -336,7 +354,6 @@ def test_sigma_filter_that_discards_the_requested_attack_is_rejected(condition):
     "selection and not (filter_main and filter_b)",
     "selection and not all of filter_*",
     "selection and not not filter_main",
-    pytest.param("(" * 5000 + "selection" + ")" * 5000 + " and not filter_main", id="deeply nested"),
 ])
 def test_sigma_rule_that_can_still_match_is_accepted(condition):
     assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
@@ -345,6 +362,8 @@ def test_sigma_rule_that_can_still_match_is_accepted(condition):
 @pytest.mark.parametrize("field, value", [
     ("CommandLine|contains|all", "comsvcs.dll"),
     ("CommandLine|contains", "comsvcs.dll benign_marker"),
+    ("CommandLine|contains", "'\"comsvcs.dll\"'"),
+    ("CommandLine|contains", "'\\comsvcs.dll'"),
     ("CommandLine|endswith", "comsvcs.dll"),
     ("CommandLine", "comsvcs.dll"),
     ("ImageLoaded|contains", "comsvcs.dll"),
@@ -361,16 +380,33 @@ def test_sigma_filter_narrower_than_the_attack_is_accepted(field, value):
     ("Detect MiniDump but exclude backup.dll and comsvcs.dll", True),
     ("Excluye backup.dll y detecta comsvcs.dll", False),
     ("Detecta comsvcs.dll y excluye backup.dll", False),
+    ("Detect MiniDump; do not exclude comsvcs.dll", False),
+    ("Detecta MiniDump sin excluir comsvcs.dll", False),
 ])
 def test_sigma_filter_requested_by_the_user_is_accepted(query, accepted):
     expected = (True, "STRICT_YAML_OK") if accepted else (False, "Sigma filter excludes what was asked: comsvcs.dll")
     assert validate_sigma_yaml_blocks(filter_rule("selection and not filter_main"), query) == [expected]
 
 
+@pytest.mark.parametrize("condition, error", [
+    ("(selection and not filter_main", "unexpected end"),
+    ("selection and not filter_main)", "unexpected ')'"),
+    ("selection and and filter_main", "unexpected 'and'"),
+    ("selection and", "unexpected end"),
+    ("selection filter_main", "unexpected 'filter_main'"),
+    ("1 of", "unexpected end"),
+    ("selection of filter_*", "unexpected 'selection of filter_*'"),
+    ("selection && filter_main", "unexpected character"),
+    pytest.param("(" * 5000 + "selection" + ")" * 5000, "too many nested parentheses", id="deeply nested"),
+])
+def test_sigma_malformed_condition_is_rejected(condition, error):
+    assert validate_sigma_yaml_blocks(filter_rule(condition)) == [(False, f"Sigma condition is malformed: {error}")]
+
+
 def test_sigma_badge_uses_the_question():
     rule = filter_rule("selection and not filter_main")
     assert sigma_badge(rule, "Detecta comsvcs.dll") == " | Sigma YAML: WARN(Sigma filter excludes what was asked: comsvcs.dll)"
-    assert sigma_badge(rule, "") == " | Sigma YAML: VALID"
+    assert sigma_badge(rule, "") == " | Sigma YAML: STRUCTURE OK"
     assert sigma_badge("No rule here", "Detecta comsvcs.dll") == ""
 
 

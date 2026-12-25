@@ -246,12 +246,20 @@ EXCLUDE_RE = re.compile(r"\b(exclu\w*|except\w*|salvo|ignor\w*|omit\w*|without|s
 DETECT_RE = re.compile(r"[.;:\n]\s|\b(detect\w*|find|alert\w*|write|busca\w*|encuentra\w*|escribe\w*|but|pero)\b", re.I)
 
 
-def _can_match(condition: str, names: list[str], active: str) -> bool:
+# "do not exclude X" asks for X
+NOT_EXCLUDE_RE = re.compile(r"\b(?:not|don['\u2019]t|never|no|sin|without)\s+(?:exclu|omit|ignor|filt)\w*", re.I)
+
+
+def _evaluate_condition(condition: str, names: list[str], active: str = "") -> bool | None:
     """
-    Whether a Sigma condition can still match an event for which the selection `active` is true.
-    The other selections are unknown (None), so False means that no event can match.
+    Value of a Sigma condition for an event in which the selection `active` is true.
+    The other selections are unknown (None), so False means that no such event can match.
+    Raises ValueError if the condition is malformed.
     """
-    tokens = re.findall(r"[()]|[\w*.-]+", condition.split("|")[0])
+    condition = condition.split("|")[0]
+    tokens = re.findall(r"[()]|[\w*.-]+", condition)
+    if re.sub(r"[()\s]|[\w*.-]+", "", condition):
+        raise ValueError("unexpected character")
     pos = 0
 
     def peek() -> str:
@@ -259,6 +267,8 @@ def _can_match(condition: str, names: list[str], active: str) -> bool:
 
     def take() -> str:
         nonlocal pos
+        if pos == len(tokens):
+            raise ValueError("unexpected end")
         pos += 1
         return tokens[pos - 1]
 
@@ -290,13 +300,17 @@ def _can_match(condition: str, names: list[str], active: str) -> bool:
             take()
             value = parse_or()
             if take() != ")":
-                raise ValueError("unbalanced condition")
+                raise ValueError("unbalanced parentheses")
             return value
         token = take()
+        if token.lower() in ("and", "or", "of", ")"):
+            raise ValueError(f"unexpected '{token}'")
         if peek() != "of":
             return True if token == active else None
         take()
         pattern = take()
+        if pattern in "()" or not re.fullmatch(r"\d+|all|any", token, re.I):
+            raise ValueError(f"unexpected '{token} of {pattern}'")
         group = [n for n in names if pattern.lower() == "them" or fnmatch.fnmatchcase(n, pattern)]
         if active not in group:
             return None
@@ -305,13 +319,27 @@ def _can_match(condition: str, names: list[str], active: str) -> bool:
 
     try:
         value = parse_or()
-        return value is not False or pos != len(tokens)
-    except (IndexError, ValueError, RecursionError):
-        return True  # malformed condition: nothing can be concluded
+    except RecursionError:
+        raise ValueError("too many nested parentheses") from None
+    if pos != len(tokens):
+        raise ValueError(f"unexpected '{tokens[pos]}'")
+    return value
+
+
+def _condition_error(detection: dict) -> str:
+    """Why `condition` cannot be read as a Sigma expression, or "" if it can."""
+    conditions = detection["condition"]
+    for condition in conditions if isinstance(conditions, list) else [conditions]:
+        try:
+            _evaluate_condition(condition, [])
+        except ValueError as e:
+            return str(e)
+    return ""
 
 
 def _asks_for(query: str, indicator: str) -> bool:
     """Whether the question names an indicator to detect it, not to exclude it."""
+    query = NOT_EXCLUDE_RE.sub("detect", query)
     mentions = list(re.finditer(rf"(?<!\w){re.escape(indicator)}(?!\w)", query, re.I))
     for mention in mentions:
         exclusions = list(EXCLUDE_RE.finditer(query, 0, mention.start()))
@@ -334,7 +362,10 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
         if not isinstance(selection, dict) or len(selection) != 1:
             continue
         # Several conditions are alternatives: one that can still match is enough
-        if any(_can_match(c, names, name) for c in (conditions if isinstance(conditions, list) else [conditions])):
+        if any(
+            _evaluate_condition(c, names, name) is not False
+            for c in (conditions if isinstance(conditions, list) else [conditions])
+        ):
             continue
         field, values = next(iter(selection.items()))
         base, *modifiers = str(field).lower().split("|")
@@ -343,7 +374,7 @@ def _excluded_targets(detection: dict, query: str) -> list[str]:
             continue
         for value in map(str, values):
             anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
-            indicator = value.strip("*\\/\"' ")
+            indicator = value.strip("*")  # quotes, spaces or a path make the filter narrower
             known = any(pat.fullmatch(indicator) for pat, _ in INDICATOR_TO_ATTACK)
             if anywhere and known and _asks_for(query, indicator) and value not in hits:
                 hits.append(value)
@@ -366,6 +397,8 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
                 results.append((False, "Sigma 'detection' has no 'condition'"))
             elif missing := _undefined_sigma_selections(parsed["detection"]):
                 results.append((False, f"Sigma condition uses undefined selection(s): {', '.join(missing)}"))
+            elif error := _condition_error(parsed["detection"]):
+                results.append((False, f"Sigma condition is malformed: {error}"))
             elif excluded := _excluded_targets(parsed["detection"], query):
                 results.append((False, f"Sigma filter excludes what was asked: {', '.join(excluded)}"))
             else:
@@ -376,9 +409,12 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
 
 
 def sigma_badge(answer: str, query: str) -> str:
-    """Result of the Sigma check as shown in the audit line of the chat, or "" if there is no rule."""
+    """
+    Result of the Sigma check as shown in the audit line of the chat, or "" if there is no rule.
+    The check covers the structure of the rule, not whether it detects the attack.
+    """
     checks = validate_sigma_yaml_blocks(answer, query)
-    return " | Sigma YAML: " + ", ".join("VALID" if ok else f"WARN({msg})" for ok, msg in checks) if checks else ""
+    return " | Sigma YAML: " + ", ".join("STRUCTURE OK" if ok else f"WARN({msg})" for ok, msg in checks) if checks else ""
 
 
 @functools.lru_cache(maxsize=4)
@@ -398,13 +434,16 @@ _LIST_GAP = re.compile(r"\s*(?:[,/&]|and|or|y|e|o)\s*", re.I)
 _LABEL_END = re.compile(r"\s*(?:$|[^\w\s]|(?:and|or|y|e|o)\b)", re.I)
 
 
-def _mislabeled_ids(text: str, attack_map: dict[str, tuple[str, str]]) -> dict[str, tuple[str, frozenset[str]]]:
+def _mislabeled_ids(
+    text: str, attack_map: dict[str, tuple[str, str]], expected: set[str]
+) -> dict[str, list[frozenset[str]]]:
     """
-    IDs written next to the official name of another technique: {cited ID: (that name, its real IDs)}.
+    IDs written next to the official name of another technique: {cited ID: [real IDs of each wrong name]}.
+    `expected` holds the IDs that the indicators in the conversation point to.
     Only direct pairs count ("T1003.005 - LSASS Memory", "LSASS Memory (T1003.005)"), never names inside a sentence.
     """
     index, name_re = _name_index(tuple(sorted((tid, name) for tid, (name, _) in attack_map.items() if name)))
-    wrong: dict[str, tuple[str, frozenset[str]]] = {}
+    wrong: dict[str, list[frozenset[str]]] = {}
     for line in text.splitlines():
         ids = [(m.start(), m.end(), m.group(1).upper()) for m in TID_RE.finditer(line)]
         if not ids:
@@ -442,16 +481,22 @@ def _mislabeled_ids(text: str, attack_map: dict[str, tuple[str, str]]) -> dict[s
             ):
                 continue
             opens_line = not re.search(r"\w", line[:start])
+            # In "SAM: T1003.002 - LSASS Memory: T1003.001" each ID follows its name
+            named_before = not opens_line and re.search(r"[:=(]\W*$", line[:start])
             for label in labels:
-                after = is_gap(end, label[0]) and _LABEL_END.match(line, label[1])
+                # "LSASS Memory dump" may be prose, unless an indicator points to that sibling technique
+                sibling = any(i in expected and i.split(".")[0] == tid.split(".")[0] for i in label[3])
+                after = is_gap(end, label[0]) and (sibling or _LABEL_END.match(line, label[1]))
                 comma = "," in line[end:label[0]]
                 before = is_gap(label[1], start) and "," not in line[label[1]:start]
-                if (after and (opens_line or not comma) and (label not in taken or (opens_line and not comma))) or (
+                if (after and (opens_line or not comma) and (label not in taken or not (comma or named_before))) or (
                     before and label not in taken
                 ):
                     # A parent technique cited for one of its sub-techniques is less specific, not wrong
                     if tid not in {i.split(".")[0] for i in label[3]}:
-                        wrong.setdefault(tid, (label[2], label[3]))
+                        found = wrong.setdefault(tid, [])
+                        if label[3] not in found:
+                            found.append(label[3])
                     break
     return wrong
 
@@ -480,14 +525,13 @@ def verify_and_annotate_attack_ids(
 
     corrections: list[str] = []
     plain = re.sub(r"[*`]", "", answer)  # Markdown emphasis can split an official name
-    mislabeled = _mislabeled_ids(plain, attack_map)
+    mislabeled = _mislabeled_ids(plain, attack_map, expected_from_text)
     # The built-in fallback is a small subset: without the full STIX map, "not listed" does not mean "does not exist"
     has_full_map = len(attack_map) > len(BUILTIN_ATTACK)
     source = "Verified STIX correction" if has_full_map else "Correction from the local ATT&CK list"
     note = "" if has_full_map else " (offline fallback list)"
     for tid in cited_ids:
-        if tid in mislabeled:
-            real_ids = mislabeled[tid][1]
+        for real_ids in mislabeled.get(tid, []):
             real = "/".join(sorted(real_ids))
             label, label_tac = attack_map[min(real_ids)]
             known = f" ({attack_map[tid][0]})" if tid in attack_map else ""
@@ -499,6 +543,7 @@ def verify_and_annotate_attack_ids(
             corrections.append(
                 f"- **{source}:** {is_a}; the correct official ID for *{label}* is **`{real}`** (`{label_tac}`)."
             )
+        if tid in mislabeled:
             continue
         if tid not in attack_map:
             if not has_full_map:
