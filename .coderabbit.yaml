@@ -80,6 +80,15 @@ reviews:
         4. Three states: correct, incorrect and unverified are different. Missing data never means correct or incorrect.
         5. Visible failure: a network, read or format error is reported. An except that hides it is a defect if it changes the verdict.
 
+        Which failing inputs to report. An input must meet both conditions:
+        - Realistic: the input is something the model or a user would normally write. For ATT&CK, one ID and name pair, a list, a table or a sentence. Not long chains built to confuse the parser.
+        - Relevant: the change gives a wrong result where the base branch gave a right one, presents something wrong as verified, or fails, hangs or opens a security hole.
+        Anything else, such as a rare format that behaves the same on the base branch or a limit already listed in the pull request, goes in one single comment titled "Known limits", without asking for a fix.
+        This limits invented inputs only. Missing tests, figures, licenses, security and the five criteria above are still reported.
+        On later reviews of the same pull request, look only at the new commits and at whether the earlier problems were fixed. Do not open new rounds on code that did not change.
+
+        Prefer less code. If a rule needs a growing list of words or exceptions to guess what someone meant, propose to remove it and show a fact instead of asking for more cases.
+
         Form of the comments:
         - Give the concrete input that fails, the actual result and the expected one, and propose the smallest fix.
         - One comment per problem, on the affected line. Group missing tests into a single comment.
@@ -92,12 +101,12 @@ reviews:
       instructions: |
         Every new or changed behavior needs a test that exercises it. A fix needs a test that fails without it.
         If it is missing, comment on the changed line with the exact case: input, expected result and test name.
-        Do not ask for it on comments, formatting or changes with no observable effect.
+        Do not ask for it on comments, formatting or changes with no observable effect, or for a variant of a case already tested.
 
     - path: "app/verifiers.py"
       instructions: |
         This is the project's rule engine.
-        - The worst failure is accepting a wrong answer. The second is correcting a right one. Look for an input that causes each.
+        - The worst failure is accepting a wrong answer. The second is correcting a right one. Report the most likely input that causes each, not every possible one.
         - Without network or cache only BUILTIN_ATTACK is known. An ID missing from that map stays unverified; it cannot be said not to exist.
         - ATTACK_STIX_URL points to a branch that changes. Any change to loading or caching must make it possible to know which version was used.
         - YAML in answers is loaded only with StrictNoDupLoader, which inherits from SafeLoader and rejects duplicate keys.
@@ -169,6 +178,12 @@ reviews:
       mode: warning
       requirements: "Short title in English that describes the change."
     custom_checks:
+      - name: "Focused pull request"
+        mode: warning
+        uses_linked_issues: false
+        instructions: |
+          Fail if the pull request mixes independent changes, for example verifier rules and CI, or adds more than 400 lines outside tests/, lock files and generated files.
+          Say in one sentence how to split it. Do not count moved or deleted lines.
       - name: "Deterministic verdict"
         mode: warning
         uses_linked_issues: false
