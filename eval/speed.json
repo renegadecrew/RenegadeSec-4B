@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-25",
+ "gpu": "NVIDIA L4",
+ "settings": "First adapter (r=16) with SYSTEM_STRICT, one question at a time, greedy, repetition_penalty 1.05, 320 new tokens, each run in a new process after one warm-up answer",
+ "questions": "every ninth question of the design set of eval/free_questions.json. The one that counts was asked without its last sentence, \"Start with the number.\"",
+ "answers": 8,
+ "runs": {
+  "default": {
+   "seconds_per_answer": 4.49,
+   "tokens_per_second": 12.6,
+   "peak_gpu_gb": 8.6
+  },
+  "flash-linear-attention": {
+   "seconds_per_answer": 3.93,
+   "tokens_per_second": 14.4,
+   "peak_gpu_gb": 8.7,
+   "answers_equal_to_default": 6
+  }
+ }
+}

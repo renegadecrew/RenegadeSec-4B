@@ -168,7 +168,7 @@ def test_chat_answers_from_the_records_with_the_reader_adapter(ask):
     assert history[-1]["content"] == (
         f"It is due on 2022-04-15 [CVE-2021-42237].\n\n---\n*Requested records:*\n```text\n{KEV_RECORD}\n```"
     )
-    assert audit == "Citations: ['CVE-2021-42237'] | STIX check: NO ATT&CK ID | Records: DATA FOUND(CVE-2021-42237)"
+    assert audit == "Citations: ['CVE-2021-42237'] | STIX check: NO ATT&CK ID | Records: TERMS FOUND(CVE-2021-42237)"
     ask.model.set_adapter.assert_called_once_with("reader")
     assert ask.model.generate.call_args.kwargs["eos_token_id"] == [1, 2]
 

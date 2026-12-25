@@ -112,7 +112,7 @@ reviews:
         - Without network or cache only BUILTIN_ATTACK is known. An ID missing from that map stays unverified; it cannot be said not to exist.
         - ATTACK_VERSION pins the ATT&CK catalog, and the name of its cache includes it. Flag any download without a fixed version.
         - Records: whether a requested ID has a record is a fact that missing_records decides. The model is not asked.
-        - check_records compares IDs, dates, decimal numbers and field values. It does not understand sentences, so "no problems" is shown as data found, never as correct. Do not ask for lists of phrases such as "not present".
+        - check_records compares IDs, dates, decimal numbers and field values. It does not understand sentences, so "no problems" is shown as TERMS FOUND, never as correct. Do not ask for lists of phrases such as "not present".
         - YAML in answers is loaded only with StrictNoDupLoader, which inherits from SafeLoader and rejects duplicate keys.
         - Sigma: besides the syntax, condition must exist and use only defined selections.
         - Base64 content is decoded as text. It must never run.

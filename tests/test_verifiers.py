@@ -666,8 +666,14 @@ def test_a_field_given_for_only_one_record_is_shown():
     question = "Report the dueDate of CVE-2021-42237 and CVE-2020-0001."
     assert check_records("Sitecore XP: 2022-04-15. Other: 2020-01-01.", question, records) == (["CVE-2021-42237", "CVE-2020-0001"], [], [])
     assert records_badge("Sitecore XP and Other: 2022-04-15.", question, records) == (
-        " | Records: DATA FOUND(CVE-2021-42237, CVE-2020-0001; dueDate only of CVE-2021-42237) | Earliest dueDate: 2020-01-01 (CVE-2020-0001)"
+        " | Records: TERMS FOUND(CVE-2021-42237, CVE-2020-0001; dueDate only of CVE-2021-42237) | Earliest dueDate: 2020-01-01 (CVE-2020-0001)"
     )
+
+
+def test_a_denied_value_is_not_shown_as_right():
+    # The rules do not understand sentences, so the badge only says that the words are in the answer
+    badge = records_badge("Sitecore XP: ransomware use is not Known.", "Is CVE-2021-42237 used by ransomware?", RECORDS)
+    assert badge == " | Records: TERMS FOUND(CVE-2021-42237)"
 
 
 def test_text_after_the_fields_is_not_part_of_them():
@@ -689,7 +695,7 @@ def test_earliest_due_date_needs_every_requested_record():
 
 
 @pytest.mark.parametrize("question, records, badge", [
-    ("Severity of ELK-CEA79DF1AC?", RECORDS, " | Records: DATA FOUND(ELK-CEA79DF1AC)"),
+    ("Severity of ELK-CEA79DF1AC?", RECORDS, " | Records: TERMS FOUND(ELK-CEA79DF1AC)"),
     ("Ransomware of CVE-2021-42237?", RECORDS, " | Records: CHECK(gives no data from CVE-2021-42237)"),
     ("Which one is low?", RECORDS, " | Records: UNVERIFIED(the question names no record)"),
     ("Severity of ELK-CEA79DF1AC?", "", ""),

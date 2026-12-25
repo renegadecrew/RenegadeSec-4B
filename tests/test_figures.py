@@ -125,6 +125,11 @@ def test_readme_figures():
             expected = HELD["scores"][run]["total"]["passed"] if table == "held300" else FREE["passed"][table][run]
         assert int(figure.replace(",", "")) == expected, (table, run)
         assert not percent or percent == f"{expected / 3:.1f}"
+    speed = load("speed")
+    default, fast = speed["runs"]["default"], speed["runs"]["flash-linear-attention"]
+    assert f"{speed['answers']} questions about records took {default['seconds_per_answer']} seconds" in readme
+    assert f"lowered it to {fast['seconds_per_answer']}" in readme
+    assert f"in {speed['answers'] - fast['answers_equal_to_default']} of the {speed['answers']} answers" in readme
     app, base = (sum(FREE["passed"][group][run] for group in QUESTIONS) for run in ("app", "base"))
     assert f"(`{app}` against `{base}` of 128)" in readme
     known, seen = ([sum(CHECKS["second_opinion"][g][n] for g in groups) for n in (1, 0)] for groups in (("held300", "design"), ("confirm",)))

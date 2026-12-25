@@ -788,7 +788,7 @@ def check_records(answer: str, question: str, records: str) -> tuple[list[str], 
     """
     Compares an answer with the supplied records. Returns the requested IDs that have a record, the problems
     found, and the fields that several of them have and the answer gives only for some.
-    It compares IDs, dates, decimal numbers and field values. It does not understand sentences, so no problems does not mean "correct".
+    It compares IDs, dates, decimal numbers and field values. It does not understand sentences, so no problems does not mean "correct": "not Known" has the value `Known`.
     """
     known = split_records(records)
     asked = [rid for rid in requested_ids(question) if rid in known]
@@ -848,7 +848,8 @@ def records_badge(answer: str, question: str, records: str) -> str:
     elif not asked:
         badge = " | Records: UNVERIFIED(the question names no record)"
     else:
-        badge = f" | Records: DATA FOUND({'; '.join([', '.join(asked), *partial])})"
+        # Only that the words are there: "not Known" also has the value of ransomware=Known
+        badge = f" | Records: TERMS FOUND({'; '.join([', '.join(asked), *partial])})"
     # Without one of the requested records, another date could be the earliest
     complete = set(requested_ids(question)) <= set(requested_ids(records))
     return badge + (f" | Earliest dueDate: {due}" if complete and (due := earliest_due(records)) else "")

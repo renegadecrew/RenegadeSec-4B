@@ -127,7 +127,7 @@ pip install transformers peft accelerate gradio pyyaml
 python app/renegadesec_chat.py
 ```
 
-It needs about 9 GB of GPU memory. On an L4 a short answer takes 4 to 6 seconds. Installing `flash-linear-attention` makes it about 12% faster, but it changed some words in 2 of 8 answers, so the figures below were measured without it.
+The model needs about 9 GB of GPU memory. On an L4, 8 questions about records took 4.49 seconds each on average. Installing `flash-linear-attention` lowered it to 3.93, but it changed some words in 2 of the 8 answers, so the figures below were measured without it ([`eval/speed.json`](./eval/speed.json)).
 
 Run the tests of the rules (ATT&CK, records, Sigma and the PowerShell decoder). They need neither a GPU nor the model:
 
@@ -144,7 +144,7 @@ pytest tests -v
 |---|---|---|
 | None of the IDs in the question is in the catalog records | The code answers. The model is not asked | — |
 | Only some of them are missing, or the question asks to write something new | The model answers, and the audit line names the missing IDs | — |
-| IDs, dates, decimal numbers and requested fields of the answer against the records | `Records: DATA FOUND` or `CHECK(...)` | Whether the sentence is right: it does not understand text |
+| IDs, dates, decimal numbers and requested fields of the answer against the records | `Records: TERMS FOUND(...)` or `CHECK(...)` | Whether the sentence is right: "not Known" also has the word `Known` |
 | Which record is due first, if none of the requested ones is missing | `Earliest dueDate: ...` | — |
 | The question does not say which record it means | `Records: UNVERIFIED` | Whether the answer picked the right one |
 | ATT&CK IDs and their official names (ATT&CK `20.2`) | `STIX check: OK`, `CORRECTED` or `UNVERIFIED` | Whether the technique fits the attack |
@@ -260,7 +260,7 @@ Raw transcripts and automated grades are committed in [`eval/eval_external_10_bf
 1. **Close numeric MITRE ATT&CK sub-technique IDs in closed-book mode:** on `3_cti_ate` and the 60-case official `CTI-ATE` benchmark, closed-book 4B weights have low multi-label recall (`7.8%` LoRA vs `12.8%` Base) and can still confuse sibling sub-IDs (`T1003.002`/`T1003.005` instead of `T1003.001`). To mitigate this deterministically in production, [`app/verifiers.py`](./app/verifiers.py) (wired into [`app/renegadesec_chat.py`](./app/renegadesec_chat.py) and tested in [`tests/test_verifiers.py`](./tests/test_verifiers.py)) injects official STIX candidate hints pre-generation and audits ID↔name mismatches post-generation.
 2. **Quantization trade-off at 4-bit (`Q4_K_M`):** `Q8_0` matches `bf16` (`9/10`, `STRICT_YAML_OK`), `Q5_K_M` keeps `STRICT_YAML_OK` (`8/10`), while `Q4_K_M` (`8/10`) occasionally drops a strict Sigma field under aggressive 4-bit compression.
 3. **Never rely on closed-book 4B memory for live CVEs or Base64 decoding:** use [`app/renegadesec_chat.py`](./app/renegadesec_chat.py). It looks CVEs up in the live CISA KEV catalog, and does not ask the model about one that is not there. A CVE outside KEV can still exist: paste its advisory into Records.
-4. **Check the answers based on supplied records:** `DATA FOUND` means that the data of the record is in the answer, not that the answer is right. The app shows the exact text of the record next to it.
+4. **Check the answers based on supplied records:** `TERMS FOUND` means that the words of the record are in the answer, not that the answer is right. The app shows the exact text of the record next to it.
 5. **Ollama has neither the rules nor the first adapter:** the GGUF files come from the `r=32` adapter, so they read records worse than the app.
 
 ---
