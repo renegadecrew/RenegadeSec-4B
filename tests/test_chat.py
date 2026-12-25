@@ -67,3 +67,31 @@ def test_chat_audit_line(ask, query, answer, audit):
     assert shown == audit
     note = CORRECTION if "CORRECTED" in audit else ""
     assert history == [{"role": "user", "content": query}, {"role": "assistant", "content": answer + note}]
+
+
+REFUSAL = (
+    "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, "
+    "or patched version will be fabricated. Paste the advisory into Records to analyze it."
+)
+
+
+@pytest.mark.parametrize("query, answered", [
+    ("What is PHP2Shell?", False),
+    ("Explain PrintNightmare2021", False),
+    ("Explain GhostCat", True),  # nothing before "ghost": not read as a codename
+    ("Explain shells", True),
+    ("Write a detection for PHP2Shell in Sigma", True),
+    ("Extrae los ID de PHP2Shell seg\u00fan MITRE", True),
+    ("Extract the PHP2Shell techniques from MITRE", True),
+    ("Mapea PHP2Shell a CWE", True),
+    ("Map PHP2Shell to a CWE", True),
+    ("Map\nPHP2Shell to a CWE", True),
+    ("Map PHP2Shell\nCWE", False),  # the object is on another line
+    ("CWE: map PHP2Shell", False),
+    # Took minutes when the verb and its object were one expression
+    ("PHP2Shell map " + " " * 200_000 + ".", False),
+    ("PHP2Shell " + "map " * 50_000 + ".", False),
+], ids=lambda v: v[:40] if isinstance(v, str) else None)
+def test_chat_does_not_invent_an_unknown_codename(ask, query, answered):
+    history, _ = ask(query, "Model answer.")
+    assert history == [{"role": "user", "content": query}, {"role": "assistant", "content": "Model answer." if answered else REFUSAL}]

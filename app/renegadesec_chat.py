@@ -55,12 +55,16 @@ CITE_RE = re.compile(
     r"ART-T\d{4}(?:\.\d{3})?|ELK-[A-Z0-9]{10}|SNT-[A-Z0-9]{10}|T\d{4}(?:\.\d{3})?|M\d{4}|[A-Z]{2}-\d+(?:\(\d+\))?))\]",
     re.I,
 )
-CODENAME_TRAP_RE = re.compile(r"\b([a-z0-9]+(?:2shell|2root|bleed\d*|nightmare\w*|shell\d+|ghost\w*|nemesiis|sshhole))\b", re.I)
+CODENAME_TRAP_RE = re.compile(r"\b[a-z0-9]+(?:nightmare|ghost|(?:2shell|2root|bleed\d*|shell\d+|nemesiis|sshhole)\b)", re.I)
 TASK_NO_HIJACK_RE = re.compile(
-    r"(regla\s+sigma|sigma\s+rule|write\s+a\s+.*sigma|escribe\s+una\s+regla|extrae\s+los\s+ids?\s+.*mitre|"
-    r"extract\s+.*mitre|mapea\s+.*cwe|map\s+.*cwe|audita\s+este\s+c[oó]digo|audit\s+this\s+code|decodif|-enc\b|-encodedcommand|```)",
+    r"(regla\s+sigma|sigma\s+rule|escribe\s+una\s+regla|"
+    r"audita\s+este\s+c[oó]digo|audit\s+this\s+code|decodif|-enc\b|-encodedcommand|```)",
     re.I,
 )
+# A verb and, later on the same line, its object. One pass over the text: "verb.*object" gets slow with long questions
+TASK_PAIRS = tuple(re.compile(rf"({verb}\s+)|({noun})|\n", re.I) for verb, noun in (
+    (r"write\s+a", "sigma"), (r"extrae\s+los\s+ids?", "mitre"), ("extract", "mitre"), ("mapea", "cwe"), ("map", "cwe"),
+))
 ATTACK_TASK_RE = re.compile(r"(mitre|att&ck|attack|t[aá]ctica|t[eé]cnica|subt[eé]cnica|sigma|lsass|kerberoast|dcsync)", re.I)
 
 FLAGSHIP = [
@@ -104,6 +108,19 @@ def load_live_kev():
     except Exception as e:
         print(f"[warn] Live CISA KEV fetch skipped: {e}")
     return docs
+
+
+def is_task(query: str) -> bool:
+    """Whether the question asks for work, such as writing a rule, and not only about a named vulnerability."""
+    if TASK_NO_HIJACK_RE.search(query):
+        return True
+    for pair in TASK_PAIRS:
+        verb = False
+        for m in pair.finditer(query):
+            if verb and m[2]:
+                return True
+            verb = bool(m[1])
+    return False
 
 
 def main():
@@ -153,7 +170,7 @@ def main():
                             hits.append(rag_docs[idx]["text"])
         if hits:
             return hits[:3], "grounded_hit"
-        if CODENAME_TRAP_RE.search(ql) and not TASK_NO_HIJACK_RE.search(query):
+        if CODENAME_TRAP_RE.search(ql) and not is_task(query):
             return [], "missing_id"
         return [], "pro_task"
 
