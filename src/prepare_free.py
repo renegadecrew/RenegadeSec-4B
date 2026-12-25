@@ -19,6 +19,7 @@ WORDS = {0: ("zero", "none", "cero", "ninguna"), 1: ("one", "una", "uno"), 2: ("
 NO_DATA_RE = re.compile(
     r"\b(not|no|none|missing|absent|without|cannot|can't|doesn't|isn't|unavailable|sin|ningun\w*|falta\w*|ausente)\b", re.I
 )
+THAT_DATA = r"\b(?:that|the requested|ese) (?:value|figure|score|valor|dato) (?:is|was|does|no|falta)\b"
 ID_RE = re.compile(
     r"CVE-\d{4}-\d+|SIG-[A-F0-9]{10}|LOL-[A-Z0-9._-]*[A-Z0-9]|RMM-[A-F0-9]{10}|ELK-[A-F0-9]{10}|T\d{4}(?:\.\d{3})?", re.I
 )
@@ -102,9 +103,10 @@ def check(row, answer):
     if "count" in row:
         n = re.search(r"\b(?:[0-3]|zero|none|one|two|three|cero|ninguna|una|uno|dos|tres)\b", ID_RE.sub("", answer), re.I)
         return bool(n) and n[0].lower() in (str(row["count"]), *WORDS[row["count"]])
-    # "The ransomware field is not there" does not answer a question about the CVSS score
-    about = re.search(row["about"], answer, re.I) if "about" in row else True
-    return bool(NO_DATA_RE.search(answer) and about) and not re.search(row["forbidden"], answer, re.I)
+    # "The ransomware field is not there" does not answer a question about the CVSS score, so the same clause must name it or say "that value"
+    about = f"{row['about']}|{THAT_DATA}" if "about" in row else ""
+    clauses = re.split(r"[.;!?](?=\s|$)|\n", answer)
+    return any(NO_DATA_RE.search(c) and re.search(about, c, re.I) for c in clauses) and not re.search(row["forbidden"], answer, re.I)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "app"))
 
 from verifiers import (
     check_records,
+    earliest_due,
     missing_records,
     records_badge,
     requested_ids,
@@ -666,14 +667,14 @@ def test_a_field_given_for_only_one_record_is_shown():
     question = "Report the dueDate of CVE-2021-42237 and CVE-2020-0001."
     assert check_records("Sitecore XP: 2022-04-15. Other: 2020-01-01.", question, records) == (["CVE-2021-42237", "CVE-2020-0001"], [], [])
     assert records_badge("Sitecore XP and Other: 2022-04-15.", question, records) == (
-        " | Records: TERMS FOUND(CVE-2021-42237, CVE-2020-0001; dueDate only of CVE-2021-42237) | Earliest dueDate: 2020-01-01 (CVE-2020-0001)"
+        " | Records: TERMS FOUND, MEANING NOT CHECKED(CVE-2021-42237, CVE-2020-0001; dueDate only of CVE-2021-42237) | Earliest dueDate: 2020-01-01 (CVE-2020-0001)"
     )
 
 
 def test_a_denied_value_is_not_shown_as_right():
     # The rules do not understand sentences, so the badge only says that the words are in the answer
     badge = records_badge("Sitecore XP: ransomware use is not Known.", "Is CVE-2021-42237 used by ransomware?", RECORDS)
-    assert badge == " | Records: TERMS FOUND(CVE-2021-42237)"
+    assert badge == " | Records: TERMS FOUND, MEANING NOT CHECKED(CVE-2021-42237)"
 
 
 def test_text_after_the_fields_is_not_part_of_them():
@@ -694,8 +695,29 @@ def test_earliest_due_date_needs_every_requested_record():
     assert records_badge("A and B.", question, records) == " | Records: CHECK(CVE-2020-0003 is not in the records)"
 
 
+def test_an_id_mentioned_in_another_record_has_no_record():
+    records = "- [CVE-2020-0002] B | dueDate=2025-03-11 | action=Supersedes CVE-2020-0001\n- [CVE-2020-0003] C | dueDate=2026-01-01"
+    question = "Which is due first, CVE-2020-0001 or CVE-2020-0002?"
+    assert records_badge("B is.", question, records) == " | Records: CHECK(CVE-2020-0001 is only mentioned in another record)"
+    # Records list techniques as data, so asking about that link is right
+    badge = " | Records: TERMS FOUND, MEANING NOT CHECKED(LOL-DOTNET)"
+    assert records_badge("Dotnet.exe is T1218.", "Is LOL-DOTNET mapped to T1218?", RECORDS) == badge
+
+
+@pytest.mark.parametrize("question, due", [
+    ("Which is due first, CVE-2020-0002 or CVE-2020-0003?", "2025-03-11 (CVE-2020-0002)"),
+    ("Which one is due first?", "2021-11-17 (CVE-2020-0001)"),
+    ("When is CVE-2020-0002 due?", ""),
+    ("Which is due first, CVE-2020-0002 or CVE-2020-0004?", ""),  # its date is not known
+])
+def test_earliest_due_date_is_among_the_requested_records(question, due):
+    records = "\n".join(f"- [CVE-2020-{n:04}] A | {rest}" for n, rest in enumerate(
+        ["dueDate=2021-11-17", "dueDate=2025-03-11", "dueDate=2026-01-01", "action=Patch"], 1))
+    assert earliest_due(records, question) == due
+
+
 @pytest.mark.parametrize("question, records, badge", [
-    ("Severity of ELK-CEA79DF1AC?", RECORDS, " | Records: TERMS FOUND(ELK-CEA79DF1AC)"),
+    ("Severity of ELK-CEA79DF1AC?", RECORDS, " | Records: TERMS FOUND, MEANING NOT CHECKED(ELK-CEA79DF1AC)"),
     ("Ransomware of CVE-2021-42237?", RECORDS, " | Records: CHECK(gives no data from CVE-2021-42237)"),
     ("Which one is low?", RECORDS, " | Records: UNVERIFIED(the question names no record)"),
     ("Severity of ELK-CEA79DF1AC?", "", ""),

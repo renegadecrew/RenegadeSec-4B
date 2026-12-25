@@ -22,6 +22,7 @@ from verifiers import (
     BUILTIN_ATTACK,
     CITATION_RE,
     RECORD_ID_RE,
+    is_attack_id,
     load_attack_stix_map,
     missing_records,
     open_code_block,
@@ -129,7 +130,9 @@ def names_record(question: str, records: str) -> bool:
 def wants_new_text(question: str, records: str) -> bool:
     """Whether to write something new, such as a rule. "Extract the MITRE ID of ELK-..." only reads its record."""
     if names_record(question, records):
-        return bool(WRITE_RE.search(RECORD_ID_RE.sub("", question)))
+        # "What does the Sigma rule SIG-... detect?" reads a rule. "Provide a Sigma rule for CVE-..." wants a new one
+        reads_rule = any(rid.startswith("SIG-") for rid in requested_ids(question))
+        return bool(WRITE_RE.search(RECORD_ID_RE.sub("", question)) or not reads_rule and TASK_NO_HIJACK_RE.search(question))
     return is_task(question)
 
 
@@ -255,8 +258,8 @@ def main():
         # Questions about catalog records are answered only from them. A log or an advisory without IDs is not a catalog record
         missing = missing_records(user_msg, records)
         grounded = strict or bool(split_records(records) and not wants_new_text(user_msg, records))
-        if retrieved and missing and not strict:
-            grounded = False  # the app chose this record by its name, so it need not have the other IDs of the question
+        if retrieved and missing and not strict and all(map(is_attack_id, missing)):
+            grounded = False  # the app chose this record by its name. A technique that it does not list is not a missing record
         if route == "missing_id" and not kev_version:
             ans = "The live CISA KEV catalog could not be loaded, so that identifier could not be checked. Restart the app with a connection, or paste the advisory into Records."
         elif strict and not records:

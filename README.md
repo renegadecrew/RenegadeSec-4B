@@ -144,8 +144,8 @@ pytest tests -v
 |---|---|---|
 | None of the IDs in the question is in the catalog records | The code answers. The model is not asked | — |
 | Only some of them are missing, or the question asks to write something new | The model answers, and the audit line names the missing IDs | — |
-| IDs, dates, decimal numbers and requested fields of the answer against the records | `Records: TERMS FOUND(...)` or `CHECK(...)` | Whether the sentence is right: "not Known" also has the word `Known` |
-| Which record is due first, if none of the requested ones is missing | `Earliest dueDate: ...` | — |
+| IDs, dates, decimal numbers and requested fields of the answer against the records | `Records: TERMS FOUND, MEANING NOT CHECKED(...)` or `CHECK(...)` | Whether the sentence is right: "not Known" also has the word `Known` |
+| Which record is due first: among the requested ones if the question names them, and only if all have a date | `Earliest dueDate: ...` | — |
 | The question does not say which record it means | `Records: UNVERIFIED` | Whether the answer picked the right one |
 | ATT&CK IDs and their official names (ATT&CK `20.2`) | `STIX check: OK`, `CORRECTED` or `UNVERIFIED` | Whether the technique fits the attack |
 | Sigma rules: structure, filters that discard what was asked, and a DLL used as the process | `Sigma YAML: STRUCTURE OK`, with a note, or the error | Whether the rule detects the attack |

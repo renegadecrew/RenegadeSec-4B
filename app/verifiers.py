@@ -778,6 +778,10 @@ def missing_records(question: str, records: str) -> list[str]:
     return asked if split_records(records) and not set(asked) & set(requested_ids(records)) else []
 
 
+def is_attack_id(rid: str) -> bool:
+    return bool(re.match(r"T\d", rid))
+
+
 def _fields(record: str) -> dict[str, str]:
     """`key=value` fields of a record, except the ones with free text, which no answer repeats word for word."""
     pairs = (part.partition("=") for part in re.split(r" \| |\n", record)[1:])
@@ -796,6 +800,9 @@ def check_records(answer: str, question: str, records: str) -> tuple[list[str], 
     listed = requested_ids(records)
     if absent := [rid for rid in requested_ids(question) if rid not in listed]:
         problems.append(f"{', '.join(absent)} is not in the records")
+    # Records list ATT&CK techniques as data. Any other ID needs its own record: "Supersedes CVE-..." says nothing about that CVE
+    if mentioned := [rid for rid in requested_ids(question) if rid in listed and rid not in known and not is_attack_id(rid)]:
+        problems.append(f"{', '.join(mentioned)} is only mentioned in another record")
     cited = [rid for m in CITATION_RE.findall(answer) for rid in m.upper().split("/")]
     # "LOL-" also starts ordinary words such as LOL-Bins, so outside brackets it is not taken as an ID
     named = [rid for rid in requested_ids(answer) if not rid.startswith("LOL-")]
@@ -829,12 +836,19 @@ def check_records(answer: str, question: str, records: str) -> tuple[list[str], 
     return asked, problems, partial
 
 
-def earliest_due(records: str) -> str:
-    """The records with the earliest dueDate, when there are several to choose from. The model often gets this wrong."""
+def earliest_due(records: str, question: str = "") -> str:
+    """
+    The records with the earliest dueDate, when there are several to choose from. The model often gets this wrong.
+    If the question names records, only those count, and each one needs its date: without it, another could be the earliest.
+    """
+    known = split_records(records)
+    named = [rid for rid in requested_ids(question) if not is_attack_id(rid)]
     due: dict[str, list[str]] = {}
-    for rid, text in split_records(records).items():
-        if DATE_RE.fullmatch(date := _fields(text).get("dueDate", "")):
+    for rid in named or known:
+        if DATE_RE.fullmatch(date := _fields(known.get(rid, "")).get("dueDate", "")):
             due.setdefault(date, []).append(rid)
+        elif named:
+            return ""
     return f"{min(due)} ({', '.join(due[min(due)])})" if len(due) > 1 else ""
 
 
@@ -849,7 +863,5 @@ def records_badge(answer: str, question: str, records: str) -> str:
         badge = " | Records: UNVERIFIED(the question names no record)"
     else:
         # Only that the words are there: "not Known" also has the value of ransomware=Known
-        badge = f" | Records: TERMS FOUND({'; '.join([', '.join(asked), *partial])})"
-    # Without one of the requested records, another date could be the earliest
-    complete = set(requested_ids(question)) <= set(requested_ids(records))
-    return badge + (f" | Earliest dueDate: {due}" if complete and (due := earliest_due(records)) else "")
+        badge = f" | Records: TERMS FOUND, MEANING NOT CHECKED({'; '.join([', '.join(asked), *partial])})"
+    return badge + (f" | Earliest dueDate: {due}" if (due := earliest_due(records, question)) else "")

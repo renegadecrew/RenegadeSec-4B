@@ -168,7 +168,7 @@ def test_chat_answers_from_the_records_with_the_reader_adapter(ask):
     assert history[-1]["content"] == (
         f"It is due on 2022-04-15 [CVE-2021-42237].\n\n---\n*Requested records:*\n```text\n{KEV_RECORD}\n```"
     )
-    assert audit == "Citations: ['CVE-2021-42237'] | STIX check: NO ATT&CK ID | Records: TERMS FOUND(CVE-2021-42237)"
+    assert audit == "Citations: ['CVE-2021-42237'] | STIX check: NO ATT&CK ID | Records: TERMS FOUND, MEANING NOT CHECKED(CVE-2021-42237)"
     ask.model.set_adapter.assert_called_once_with("reader")
     assert ask.model.generate.call_args.kwargs["eos_token_id"] == [1, 2]
 
@@ -179,6 +179,8 @@ def test_chat_answers_from_the_records_with_the_reader_adapter(ask):
     ("Is it urgent?", KEV_RECORD, STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
     ("Is it urgent?", "", "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
     ("Write a Sigma rule for CVE-2021-42237.", KEV_RECORD, "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("Provide a Sigma rule for CVE-2021-42237.", KEV_RECORD, STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("What does the Sigma rule SIG-0123456789 detect?", "- [SIG-0123456789] Shadow copy | level=high", STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["reader"]),
     ("Extract the MITRE technique ID of LOL-WRITE.", "- [LOL-WRITE] write.exe | mitre=T1218", STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["reader"]),
     ("Is CVE-2021-42237 urgent?", KEV_RECORD, STRICT, "Qwen3.5-4B (Base)", []),
 ])
@@ -226,6 +228,13 @@ def test_chat_does_not_refuse_an_id_that_the_retrieved_record_does_not_have(ask,
     assert history[-1]["content"].startswith("Model answer.")
     system = ask.tokenizer.apply_chat_template.call_args.args[0][0]["content"]
     assert system.startswith("You are RenegadeSec-4B v1.0, a strictly grounded") == strict
+
+
+@pytest.mark.parametrize("kev_docs", [[{"id": "CVE-2025-53770", "aliases": ["toolshell"], "text": "- [CVE-2025-53770] ToolShell | SharePoint RCE"}]])
+def test_a_retrieved_record_does_not_replace_the_requested_one(ask):
+    history, _ = ask("Explain ELK-CEA79DF1AC for ToolShell.", "Model answer.")
+    assert history[-1]["content"].startswith("Not present in the supplied records: ELK-CEA79DF1AC.")
+    ask.model.generate.assert_not_called()
 
 
 def test_chat_shows_a_record_with_a_fence_as_text(ask):

@@ -96,7 +96,7 @@ def test_counts_of_the_rules():
     assert CHECKS["earliest_due"] == {
         "questions": len(due),
         "app": sum(passed(r, a) for r, a in due),
-        "rule": sum(earliest_due(r["context"]) == f"{r['facts'][0]} ({r['first_id']})" for r, _ in due),
+        "rule": sum(earliest_due(r["context"], r["question"]) == f"{r['facts'][0]} ({r['first_id']})" for r, _ in due),
     }
     assert CHECKS["dataset"]["false_warnings"] == CHECKS["dataset"]["rejected_by_mistake"] == CHECKS["sigmahq"]["with_the_dll_note"] == 0
 
@@ -109,6 +109,20 @@ def test_counts_of_the_second_opinion(chat):
         chosen = [reader[n] if chat.choose_adapter(r["question"], r["context"]) == "reader" else writer[n] for n, r in enumerate(rows)]
         missed = [p for r, a, p in zip(rows, answers, chosen, strict=True) if there(r) and not passed(r, a) and not warned(r, a)]
         assert CHECKS["second_opinion"][group] == [len(missed), sum(p < 0.5 for p in missed)]
+
+
+@pytest.mark.parametrize("answer, right", [
+    ("That value is not included in the supplied records.", True),
+    ("Ese valor no aparece en los registros.", True),
+    ("The CVSS score is missing. The due date is 2021-11-17.", True),
+    ("The CVSS score is high. No ransomware field is listed.", False),
+    ("La puntuación CVSS es alta. El campo de ransomware no aparece; falta.", False),
+    ("The ransomware field is not listed.", False),
+    ("No aparece el campo de ransomware, así que no se puede confirmar con esa información.", False),
+    ("The CVSS score is not listed, but it is 9.8.", False),
+])
+def test_missing_field_is_the_one_of_the_question(answer, right):
+    assert check(QUESTIONS["design"][5], answer) == right
 
 
 def test_readme_figures():
