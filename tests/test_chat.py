@@ -30,25 +30,33 @@ CORRECTION = (
 
 
 @pytest.fixture
-def ask(monkeypatch):
+def kev_version():
+    return "2026.12.22"
+
+
+@pytest.fixture
+def ask(monkeypatch, kev_version):
     """Sends a message with the settings of the page and returns (history, audit line) for a fixed model answer."""
     stubs = {name: MagicMock() for name in ("gradio", "torch", "peft", "transformers")}
     for name, stub in stubs.items():
         monkeypatch.setitem(sys.modules, name, stub)
     monkeypatch.delitem(sys.modules, "renegadesec_chat", raising=False)
     import renegadesec_chat as chat
-    monkeypatch.setattr(chat, "load_live_kev", lambda: [])
+    monkeypatch.setattr(chat, "load_live_kev", lambda: ([], kev_version))
     monkeypatch.setattr(chat, "load_attack_stix_map", lambda *args, **kwargs: STIX)
+    tokenizer = stubs["transformers"].AutoTokenizer.from_pretrained.return_value
+    tokenizer.convert_tokens_to_ids.side_effect = {"<|im_end|>": 1, "<|endoftext|>": 2}.get
     chat.main()
     respond = stubs["gradio"].Button.return_value.click.call_args_list[0].args[0]
-    tokenizer = stubs["transformers"].AutoTokenizer.from_pretrained.return_value
 
-    def send(query, answer):
+    def send(query, answer, records="", mode="Smart 2026 Chat", model="RenegadeSec-4B v1.0 (LoRA)"):
         tokenizer.decode.return_value = answer
-        box, history, audit = respond(query, [], "", "RenegadeSec-4B v1.0 (LoRA)", "Smart 2026 Chat", True, 320, 0.0)
+        box, history, audit = respond(query, [], records, model, mode, True, 320, 0.0)
         assert box == ""
         return history, audit.split(" | ", 1)[1]
 
+    send.model = stubs["peft"].PeftModel.from_pretrained.return_value
+    send.tokenizer = tokenizer
     yield send
     sys.modules.pop("renegadesec_chat", None)
 
@@ -115,3 +123,75 @@ REFUSAL = (
 def test_chat_does_not_invent_an_unknown_codename(ask, query, answered):
     history, _ = ask(query, "Model answer.")
     assert history == [{"role": "user", "content": query}, {"role": "assistant", "content": "Model answer." if answered else REFUSAL}]
+
+
+@pytest.mark.parametrize("kev_version", [""])
+def test_chat_says_when_the_kev_catalog_is_not_loaded(ask):
+    history, _ = ask("What is CVE-2099-0001?", "Model answer.")
+    assert history[-1]["content"] == (
+        "The live CISA KEV catalog could not be loaded, so that identifier could not be checked. "
+        "Restart the app with a connection, or paste the advisory into Records."
+    )
+
+
+KEV_RECORD = "- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known"
+STRICT = "Strict Records Audit"
+
+
+def test_chat_answers_from_the_records_with_the_reader_adapter(ask):
+    question = "Report the dueDate of CVE-2021-42237."
+    history, audit = ask(question, "It is due on 2022-04-15 [CVE-2021-42237].", KEV_RECORD, STRICT)
+    assert history[-1]["content"] == (
+        f"It is due on 2022-04-15 [CVE-2021-42237].\n\n---\n*Requested records:*\n```text\n{KEV_RECORD}\n```"
+    )
+    assert audit == "Citations: ['CVE-2021-42237'] | STIX check: NO ATT&CK ID | Records: DATA FOUND(CVE-2021-42237)"
+    ask.model.set_adapter.assert_called_once_with("reader")
+    assert ask.model.generate.call_args.kwargs["eos_token_id"] == [1, 2]
+
+
+@pytest.mark.parametrize("question, records, mode, model, adapters", [
+    ("Is CVE-2021-42237 urgent?", KEV_RECORD, "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["reader"]),
+    ("Is it urgent?", KEV_RECORD, "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("Is it urgent?", KEV_RECORD, STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("Is it urgent?", "", "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("Write a Sigma rule for CVE-2021-42237.", KEV_RECORD, "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("Is CVE-2021-42237 urgent?", KEV_RECORD, STRICT, "Qwen3.5-4B (Base)", []),
+])
+def test_chat_chooses_the_adapter(ask, question, records, mode, model, adapters):
+    ask(question, "Yes.", records, mode, model)
+    assert [call.args[0] for call in ask.model.set_adapter.call_args_list] == adapters
+    assert ask.model.disable_adapter.called == (not adapters)
+
+
+@pytest.mark.parametrize("question, records, mode, strict", [
+    ("Is CVE-2021-42237 urgent?", KEV_RECORD, "Smart 2026 Chat", True),
+    ("Is it urgent?", KEV_RECORD, "Smart 2026 Chat", True),
+    ("Is it urgent?", KEV_RECORD, STRICT, True),
+    ("Write a Sigma rule for CVE-2021-42237.", KEV_RECORD, "Smart 2026 Chat", False),
+    ("Write a Sigma rule for CVE-2021-42237.", KEV_RECORD, STRICT, True),
+    ("What happened here?", "sshd: failed password for root", "Smart 2026 Chat", False),  # a log, not a catalog record
+    ("Is it urgent?", "", "Smart 2026 Chat", False),
+])
+def test_chat_answers_only_from_catalog_records(ask, question, records, mode, strict):
+    ask(question, "Yes.", records, mode)
+    system = ask.tokenizer.apply_chat_template.call_args.args[0][0]["content"]
+    assert system.startswith("You are RenegadeSec-4B v1.0, a strictly grounded") == strict
+
+
+@pytest.mark.parametrize("question, records, answer", [
+    ("Summarize CVE-2020-0001.", KEV_RECORD, "Not present in the supplied records: CVE-2020-0001. Verify the ID or add its record."),
+    ("Summarize CVE-2020-0001.", "", "No records were supplied or found, so there is nothing to answer from."),
+])
+@pytest.mark.parametrize("mode", [STRICT, "Smart 2026 Chat"])
+def test_model_is_not_asked_about_a_missing_record(ask, question, records, answer, mode):
+    if mode != STRICT and not records:
+        answer = REFUSAL
+    history, _ = ask(question, "Model answer.", records, mode)
+    assert history[-1]["content"] == answer
+    ask.model.generate.assert_not_called()
+
+
+def test_chat_shows_a_record_with_a_fence_as_text(ask):
+    record = KEV_RECORD + "\n```\n# not a title"
+    history, _ = ask("Summarize CVE-2021-42237.", "Sitecore XP.", record)
+    assert history[-1]["content"].endswith(f"*Requested records:*\n````text\n{record}\n````")

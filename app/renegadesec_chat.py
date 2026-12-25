@@ -18,10 +18,17 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from verifiers import (
+    ATTACK_VERSION,
+    BUILTIN_ATTACK,
+    CITATION_RE,
     load_attack_stix_map,
+    missing_records,
     open_code_block,
+    records_badge,
+    requested_ids,
     safe_decode_ps_enc,
     sigma_badge,
+    split_records,
     stix_badge,
     suggest_attack_candidates,
     verify_and_annotate_attack_ids,
@@ -29,6 +36,10 @@ from verifiers import (
 
 BASE_ID = "Qwen/Qwen3.5-4B"
 ADAPTER_ID = "dev101x/RenegadeSec-4B"
+# Pinned commits: the same version of the app always loads the same weights
+BASE_REV = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+WRITER_REV = "1a74b94785a8b72c7a2b964e4da9bb8c43f0e95f"  # second adapter (r=32): rules, code and general questions
+READER_REV = "38783531bcaf19ee8945c2a8bad1a7655a25a6f1"  # first adapter (r=16): the one that reads records well
 CACHE_DIR = pathlib.Path.home() / ".cache" / "renegadesec"
 
 SYSTEM_PRO = (
@@ -51,11 +62,6 @@ SYSTEM_STRICT = (
 )
 
 CVE_RE = re.compile(r"CVE-\d{4}-\d+", re.I)
-CITE_RE = re.compile(
-    r"\[((?:CVE-\d{4}-\d+(?:/CVE-\d{4}-\d+)*|SIG-[A-Z0-9]{10}|LOL-[A-Z0-9._-]+|RMM-[A-Z0-9]{10}|"
-    r"ART-T\d{4}(?:\.\d{3})?|ELK-[A-Z0-9]{10}|SNT-[A-Z0-9]{10}|T\d{4}(?:\.\d{3})?|M\d{4}|[A-Z]{2}-\d+(?:\(\d+\))?))\]",
-    re.I,
-)
 CODENAME_TRAP_RE = re.compile(r"\b[a-z0-9]+(?:nightmare|ghost|(?:2shell|2root|bleed\d*|shell\d+|nemesiis|sshhole)\b)", re.I)
 TASK_NO_HIJACK_RE = re.compile(
     r"(regla\s+sigma|sigma\s+rule|escribe\s+una\s+regla|"
@@ -72,7 +78,7 @@ FLAGSHIP = [
     ("CVE-2026-109618", ["php2shell", "ph2shell", "CVE-2026-109618", "CVE-2026-109619"],
      "- [CVE-2026-109618/CVE-2026-109619] PHP2Shell | Core PHP memory-corruption & UAF RCE (CISA KEV 2026-10-26, due 2026-10-29, BOD 26-04) affecting mod_php, PHP-FPM, php-cgi, FrankenPHP, LiteSpeed. Patched versions: PHP 8.2.35, 8.3.36, 8.4.27, 8.5.12 (PHP <=8.1 is EOL)."),
     ("CVE-2026-142748", ["nemesiis", "iis2bleed", "CVE-2026-142748", "CVE-2026-105519", "CVE-2026-145705"],
-     "- [CVE-2026-142748/CVE-2026-105519/CVE-2026-145705] NemesIIS & IIS2Bleed | Pre-auth RCE (CVSS 9.8, CISA KEV 2026-12-09, ransomware=Known) in Microsoft IIS / ASP.NET Framework + OOB memory read leaking machineKeys. Apply Microsoft Dec 2026 patches and rotate machineKeys."),
+     "- [CVE-2026-142748/CVE-2026-105519/CVE-2026-145705] NemesIIS & IIS2Bleed | Pre-auth RCE (CVSS 9.8) in Microsoft IIS / ASP.NET Framework + OOB memory read leaking machineKeys. CISA KEV: CVE-2026-142748 on 2026-12-09, ransomware=Known; CVE-2026-105519 on 2026-12-10 and CVE-2026-145705 on 2026-12-16, both ransomware=Unknown. Apply Microsoft Dec 2026 patches and rotate machineKeys."),
     ("CVE-2025-55182", ["react2shell", "CVE-2025-55182", "CVE-2025-66478"],
      "- [CVE-2025-55182] React2Shell | CVSS 10.0 pre-auth RCE in React 19 Server Components Flight protocol (CISA KEV 2025-12-05, ransomware=Known). Fixed in React 19.0.1, 19.1.2, 19.2.1 and patched Next.js 15.x/16.x."),
     ("CVE-2025-53770", ["toolshell", "CVE-2025-53770", "CVE-2025-53771", "CVE-2025-49704", "CVE-2025-49706"],
@@ -87,6 +93,8 @@ FLAGSHIP = [
 
 
 def load_live_kev():
+    """Records of the live CISA KEV catalog, and its version. Without it, the version is empty."""
+    version = ""
     docs = [{"id": cid, "aliases": als, "text": txt} for cid, als, txt in FLAGSHIP]
     try:
         req = urllib.request.Request(
@@ -95,6 +103,7 @@ def load_live_kev():
         )
         with urllib.request.urlopen(req, timeout=15) as r:
             kev = json.loads(r.read().decode("utf-8"))
+        version = str(kev["catalogVersion"])
         for v in kev.get("vulnerabilities", []):
             cid = v["cveID"]
             docs.append({
@@ -108,7 +117,16 @@ def load_live_kev():
             })
     except Exception as e:
         print(f"[warn] Live CISA KEV fetch skipped: {e}")
-    return docs
+    return docs, version
+
+
+def choose_adapter(question: str, records: str) -> str:
+    """
+    The first adapter reads a record named by its ID. The second one does the rest: rules, code, general questions,
+    and questions that do not say which record they mean. Measured in eval/held300_adapters.json and eval/free_scores.json.
+    """
+    named = set(requested_ids(question)) & set(split_records(records))
+    return "reader" if named and not is_task(question) else "writer"
 
 
 def is_task(query: str) -> bool:
@@ -125,8 +143,8 @@ def is_task(query: str) -> bool:
 
 
 def main():
-    rag_docs = load_live_kev()
-    attack_map = load_attack_stix_map(CACHE_DIR / "enterprise-attack.json", fetch_online=True)
+    rag_docs, kev_version = load_live_kev()
+    attack_map = load_attack_stix_map(CACHE_DIR / f"enterprise-attack-{ATTACK_VERSION}.json", fetch_online=True)
 
     by_exact_id, named = {}, {}
     for idx, d in enumerate(rag_docs):
@@ -139,9 +157,13 @@ def main():
     named_keys = list(named.keys())
 
     dtype = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else torch.float16
-    tok = AutoTokenizer.from_pretrained(BASE_ID)
-    base = AutoModelForCausalLM.from_pretrained(BASE_ID, dtype=dtype, device_map="auto")
-    model = PeftModel.from_pretrained(base, ADAPTER_ID).eval()
+    tok = AutoTokenizer.from_pretrained(BASE_ID, revision=BASE_REV)
+    base = AutoModelForCausalLM.from_pretrained(BASE_ID, revision=BASE_REV, dtype=dtype, device_map="auto")
+    model = PeftModel.from_pretrained(base, ADAPTER_ID, revision=WRITER_REV, adapter_name="writer")
+    model.load_adapter(ADAPTER_ID, revision=READER_REV, adapter_name="reader")
+    model.eval()
+    # The configuration of the model only stops at <|endoftext|>, so it kept writing after the end of its turn
+    stop = [tok.convert_tokens_to_ids(t) for t in ("<|im_end|>", "<|endoftext|>")]
     gen_lock = threading.Lock()
 
     def retrieve(query: str):
@@ -175,9 +197,9 @@ def main():
             return [], "missing_id"
         return [], "pro_task"
 
-    def gen(msgs, use_adapter=True, max_new=320, temp=0.0):
+    def gen(msgs, adapter="writer", max_new=320, temp=0.0):
         prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
-        kw = {"max_new_tokens": int(max_new), "repetition_penalty": 1.05}
+        kw = {"max_new_tokens": int(max_new), "repetition_penalty": 1.05, "eos_token_id": stop}
         if float(temp) > 0.01:
             kw.update({"do_sample": True, "temperature": float(temp), "top_p": 0.9})
         else:
@@ -185,7 +207,8 @@ def main():
         t0 = time.time()
         with gen_lock, torch.no_grad():
             enc = tok(prompt, return_tensors="pt").to(model.device)
-            if use_adapter:
+            if adapter:
+                model.set_adapter(adapter)
                 out = model.generate(**enc, **kw)
             else:
                 with model.disable_adapter():
@@ -198,7 +221,7 @@ def main():
         history = list(history or [])
         if not user_msg:
             return "", history, "Enter a message to begin."
-        use_ad = model_choice.startswith("RenegadeSec")
+        renegade = model_choice.startswith("RenegadeSec")
         strict = mode_choice.startswith("Strict")
         manual_records = (manual_records or "").strip()
 
@@ -212,25 +235,26 @@ def main():
             if cands:
                 att_hint = "\n\n[Verified MITRE ATT&CK STIX reference IDs]:\n" + "\n".join(cands)
 
-        retrieved = ""
-        if strict:
-            recs = manual_records or ("\n".join(retrieve(user_msg)[0]) if auto_rag else "")
-            retrieved = "" if manual_records else recs
-            ans, dt = gen([{"role": "system", "content": SYSTEM_STRICT}, {"role": "user", "content": f"{user_msg}{tnote}\n\nRecords:\n{recs or '(none supplied)'}"}], use_ad, max_tok, temp)
-        elif manual_records:
-            ans, dt = gen([{"role": "system", "content": SYSTEM_PRO}, {"role": "user", "content": f"{user_msg}{tnote}{att_hint}\n\nRecords:\n{manual_records}"}], use_ad, max_tok, temp)
-        elif auto_rag:
+        retrieved, route, dt = "", "pro_task", 0.0
+        records = manual_records
+        if not records and auto_rag:
             hits, route = retrieve(user_msg)
-            if route == "missing_id":
-                ans = "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, or patched version will be fabricated. Paste the advisory into Records to analyze it."
-                dt = 0.0
-            elif route == "grounded_hit":
-                retrieved = "\n".join(hits)
-                ans, dt = gen([{"role": "system", "content": SYSTEM_PRO}, {"role": "user", "content": f"{user_msg}{tnote}{att_hint}\n\nRecords:\n{retrieved}"}], use_ad, max_tok, temp)
-            else:
-                ans, dt = gen([{"role": "system", "content": SYSTEM_PRO}, {"role": "user", "content": f"{user_msg}{tnote}{att_hint}"}], use_ad, max_tok, temp)
+            records = retrieved = "\n".join(hits)
+        # Questions about catalog records are answered only from them. A log or an advisory without IDs is not a catalog record
+        grounded = strict or bool(split_records(records) and not is_task(user_msg))
+        if strict and not records:
+            ans = "No records were supplied or found, so there is nothing to answer from."
+        elif grounded and (missing := missing_records(user_msg, records)):
+            # Whether a record is there is a fact: the model is not asked
+            ans = f"Not present in the supplied records: {', '.join(missing)}. Verify the ID or add its record."
+        elif route == "missing_id" and kev_version:
+            ans = "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, or patched version will be fabricated. Paste the advisory into Records to analyze it."
+        elif route == "missing_id":
+            ans = "The live CISA KEV catalog could not be loaded, so that identifier could not be checked. Restart the app with a connection, or paste the advisory into Records."
         else:
-            ans, dt = gen([{"role": "system", "content": SYSTEM_PRO}, {"role": "user", "content": f"{user_msg}{tnote}"}], use_ad, max_tok, temp)
+            prompt = f"{user_msg}{tnote}{att_hint}" + (f"\n\nRecords:\n{records}" if records else "")
+            adapter = choose_adapter(user_msg, records) if renegade else None
+            ans, dt = gen([{"role": "system", "content": SYSTEM_STRICT if grounded else SYSTEM_PRO}, {"role": "user", "content": prompt}], adapter, max_tok, temp)
 
         # Post-generation deterministic STIX ID & Strict Sigma YAML verification!
         yaml_badge = sigma_badge(ans, user_msg)
@@ -238,21 +262,28 @@ def main():
             ans += f"\n{cut[1]}"  # cut by the token limit: without this, the notes below would be shown as code
         ans_verified, att_warns = verify_and_annotate_attack_ids(ans, user_msg, attack_map)
         att_badge = stix_badge(ans, user_msg, att_warns, attack_map)
+        rec_badge = records_badge(ans, user_msg, records)
 
         disp = ans_verified
         if decoded:
             disp = "**Offline safe decoder (not executed):**\n" + "\n".join(f"- `{e}`: `{d}`" for _, e, d in decoded) + "\n\n" + disp
-        if retrieved:
-            disp += f"\n\n---\n*Retrieved live evidence:*\n```text\n{retrieved}\n```"
+        # The exact text of the records goes next to the answer, so any reader can compare them
+        requested = "\n".join(dict.fromkeys(text for rid, text in split_records(manual_records).items() if rid in requested_ids(user_msg)))
+        for title, text in (("Retrieved live evidence", retrieved), ("Requested records", requested)):
+            if text:
+                fence = "`" * max(3, 1 + max(map(len, re.findall("`+", text)), default=0))
+                disp += f"\n\n---\n*{title}:*\n{fence}text\n{text}\n{fence}"
         history.append({"role": "user", "content": user_msg})
         history.append({"role": "assistant", "content": disp})
-        cites = sorted(set(CITE_RE.findall(ans_verified)))
-        return "", history, f"Time: {dt:.2f}s | Citations: {cites or 'none'}{att_badge}{yaml_badge}"
+        cites = sorted(set(CITATION_RE.findall(ans_verified)))
+        return "", history, f"Time: {dt:.2f}s | Citations: {cites or 'none'}{att_badge}{yaml_badge}{rec_badge}"
 
     with gr.Blocks(title="RenegadeSec-4B v1.0 — Live 2026 Chat + STIX Verifier") as demo:
         gr.Markdown(
             f"# RenegadeSec-4B v1.0 — CTI, Detection Engineering & AppSec Chat\n"
-            f"Loaded `{ADAPTER_ID}` · `{len(rag_docs)}` live KEV/Flagship records · `{len(attack_map)}` official MITRE ATT&CK STIX techniques · Strict Sigma YAML & Offline Base64 UTF-16LE Decoder."
+            f"Loaded `{ADAPTER_ID}` · `{len(rag_docs)}` KEV/Flagship records (CISA KEV {kev_version or 'NOT LOADED'}) · "
+            f"`{len(attack_map)}` MITRE ATT&CK techniques ({ATTACK_VERSION if len(attack_map) > len(BUILTIN_ATTACK) else f'{ATTACK_VERSION} NOT LOADED, local list'}) · "
+            "Strict Sigma YAML & Offline Base64 UTF-16LE Decoder."
         )
         with gr.Row():
             with gr.Column(scale=3):
