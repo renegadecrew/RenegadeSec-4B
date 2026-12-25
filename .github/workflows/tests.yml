@@ -24,7 +24,8 @@ jobs:
         with:
           python-version: "3.12"
       # Versiones y hashes fijos: la misma revisión se prueba siempre con las mismas dependencias.
-      - run: pip install --require-hashes --only-binary :all: -r tests/requirements.txt
+      - run: |
+          pip install --require-hashes --only-binary=:all: -r tests/requirements.txt
       - run: pytest tests -v
       - name: Las dos copias de metrics.py son idénticas
         run: cmp src/metrics.py eval/metrics.py
