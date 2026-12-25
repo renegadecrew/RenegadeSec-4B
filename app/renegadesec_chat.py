@@ -19,6 +19,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from verifiers import (
     load_attack_stix_map,
+    open_code_block,
     safe_decode_ps_enc,
     sigma_badge,
     stix_badge,
@@ -232,8 +233,10 @@ def main():
             ans, dt = gen([{"role": "system", "content": SYSTEM_PRO}, {"role": "user", "content": f"{user_msg}{tnote}"}], use_ad, max_tok, temp)
 
         # Post-generation deterministic STIX ID & Strict Sigma YAML verification!
+        yaml_badge = sigma_badge(ans, user_msg)
+        if cut := open_code_block(ans):
+            ans += f"\n{cut[1]}"  # cut by the token limit: without this, the notes below would be shown as code
         ans_verified, att_warns = verify_and_annotate_attack_ids(ans, user_msg, attack_map)
-        yaml_badge = sigma_badge(ans_verified, user_msg)
         att_badge = stix_badge(ans, user_msg, att_warns, attack_map)
 
         disp = ans_verified

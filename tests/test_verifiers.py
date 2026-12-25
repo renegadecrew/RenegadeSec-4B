@@ -475,6 +475,28 @@ def test_sigma_badge_uses_the_question():
     assert sigma_badge(filter_rule("selection and"), "") == " | Sigma YAML: WARN(Sigma condition is malformed: unexpected end)"
 
 
+CUT = (False, "the answer ends inside the code block, so the rule may be incomplete")
+
+
+@pytest.mark.parametrize("answer, expected", [
+    # Real answer: the model repeated tags until it reached the token limit. What is left is still valid YAML
+    (filter_rule("selection").removesuffix("```") + "tags:\n- attack.t1059.021\n- attack.t10", [CUT]),
+    ("```yaml\ntitle: LSASS du", [CUT]),
+    ("```yaml", [CUT]),
+    (filter_rule("selection") + "\n\n```yml\ntitle: Second", [(True, "STRICT_YAML_OK"), CUT]),
+    # The rule is complete and the cut is in the text or in a block of another language
+    (filter_rule("selection") + "\n\nThis rule detects", [(True, "STRICT_YAML_OK")]),
+    (filter_rule("selection") + "\n\n```powershell\nrundll32", [(True, "STRICT_YAML_OK")]),
+    (filter_rule("selection").replace("\n```", "```"), [(True, "STRICT_YAML_OK")]),  # closed on the last line of the rule
+    (filter_rule("selection").replace("\n```", "```") + "\n\n```yaml\ntitle: Second", [(True, "STRICT_YAML_OK"), CUT]),
+    ("1. ```yaml\n   title: LSASS du", [CUT]),
+    # A fence mentioned inside a sentence does not open a block
+    ("Start a Sigma code block with `` ```yaml ``.", []),
+])
+def test_sigma_rule_cut_by_the_end_of_the_answer_is_reported(answer, expected):
+    assert validate_sigma_yaml_blocks(answer) == expected
+
+
 def test_sigma_selection_named_like_a_yaml_boolean():
     rule = "```yaml\nlogsource:\n  product: windows\ndetection:\n  selection:\n    Image: a\n  on:\n    User: x\n  condition: {}\n```"
     assert validate_sigma_yaml_blocks(rule.format("selection and on")) == [(True, "STRICT_YAML_OK")]

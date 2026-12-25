@@ -69,6 +69,26 @@ def test_chat_audit_line(ask, query, answer, audit):
     assert history == [{"role": "user", "content": query}, {"role": "assistant", "content": answer + note}]
 
 
+@pytest.mark.parametrize("answer, shown, sigma", [
+    ("```yaml\ntitle: T1110 \u2014 LSASS Memory\nlogsou", "```yaml\ntitle: T1110 \u2014 LSASS Memory\nlogsou\n```",
+     " | Sigma YAML: WARN(the answer ends inside the code block, so the rule may be incomplete)"),
+    ("```\nT1110 \u2014 LSASS Memory\n```", "```\nT1110 \u2014 LSASS Memory\n```", ""),
+    # The block is closed: the third fence is only text of the command
+    ("T1110 \u2014 LSASS Memory\n```powershell\nWrite-Output '```'\n```", "T1110 \u2014 LSASS Memory\n```powershell\nWrite-Output '```'\n```", ""),
+    ("````\nT1110 \u2014 LSASS Memory\n```", "````\nT1110 \u2014 LSASS Memory\n```\n````", ""),
+    # A fence followed by text does not close the block
+    ("```\nT1110 \u2014 LSASS Memory\n```not-a-close\n```", "```\nT1110 \u2014 LSASS Memory\n```not-a-close\n```", ""),
+    # The end of a quote closes its block: another fence would open a new one
+    ("> ```yaml\n> T1110 \u2014 LSASS Memory", "> ```yaml\n> T1110 \u2014 LSASS Memory", ""),
+])
+def test_chat_correction_is_shown_outside_a_cut_code_block(ask, answer, shown, sigma):
+    history, audit = ask("Map techniques.", answer)
+    assert history[-1]["content"] == shown + CORRECTION
+    assert audit == (
+        "Citations: none | STIX check: CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory))" + sigma
+    )
+
+
 REFUSAL = (
     "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, "
     "or patched version will be fabricated. Paste the advisory into Records to analyze it."
