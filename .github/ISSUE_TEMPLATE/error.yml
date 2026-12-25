@@ -1,0 +1,28 @@
+name: Error
+description: La aplicación, los scripts o la instalación fallan.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: Qué ocurre
+      description: Qué hiciste, qué esperabas y qué pasó.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+    validations:
+      required: true
+  - type: textarea
+    id: salida
+    attributes:
+      label: Mensaje de error
+      description: Quita claves, tokens y rutas personales.
+      render: text
+  - type: input
+    id: entorno
+    attributes:
+      label: Entorno
+      placeholder: Sistema operativo, versión de Python, GPU y commit o cuantización GGUF

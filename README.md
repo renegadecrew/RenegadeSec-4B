@@ -204,4 +204,12 @@ Raw transcripts and automated grades are committed in [`eval/eval_external_10_bf
 
 ---
 
+## Contributing
+
+Issues and pull requests are welcome in English or Spanish. Start with [`CONTRIBUTING.md`](./CONTRIBUTING.md) and the [`Code of Conduct`](./CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [`SECURITY.md`](./SECURITY.md).
+
+Code is released under [Apache 2.0](./LICENSE). Third-party sources keep their own licenses, listed in [`NOTICE`](./NOTICE).
+
+---
+
 Built by **RenegadeCrew** · [`DevCop95`](https://github.com/DevCop95) · [dev101x.online](https://dev101x.online/)

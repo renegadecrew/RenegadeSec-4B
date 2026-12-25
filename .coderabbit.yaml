@@ -150,6 +150,17 @@ reviews:
         El nombre del GGUF debe coincidir con eval/gguf_manifest.json y la plantilla con el formato de chat de Qwen.
         Señala cambios de temperatura o muestreo que hagan variar la respuesta para la misma entrada.
 
+    - path: "{CONTRIBUTING,SECURITY,CODE_OF_CONDUCT}.md"
+      instructions: |
+        Documentos para quien contribuye. Comprueba que los comandos, rutas y etiquetas que citan existan en el repositorio.
+        Señala promesas de plazos o soporte y cualquier paso que pida informar en público de una vulnerabilidad.
+        No propongas cambios de redacción en CODE_OF_CONDUCT.md: es el texto oficial del Contributor Covenant 2.1.
+
+    - path: "{LICENSE,NOTICE}"
+      instructions: |
+        LICENSE es el texto íntegro de Apache 2.0 y no se modifica.
+        Si el PR añade una fuente de datos, un catálogo o un benchmark, su licencia debe figurar en NOTICE. El aviso de copyright de MITRE ATT&CK es obligatorio.
+
   pre_merge_checks:
     title:
       mode: warning
@@ -183,6 +194,14 @@ reviews:
       enabled: false
     languagetool:
       enabled: false
+
+# Los principios del proyecto y las reglas para contribuir se leen de estos documentos.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
 
 chat:
   art: false
