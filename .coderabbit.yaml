@@ -1,6 +1,10 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: es
 
+tone_instructions: >-
+  Sé breve y directo. Máximo 60 palabras por comentario, sin contar el código.
+  Primero el problema y luego el arreglo. No repitas el diff ni cites estas instrucciones.
+
 reviews:
   profile: chill
 
@@ -8,11 +12,37 @@ reviews:
   high_level_summary: true
   high_level_summary_in_walkthrough: true
   high_level_summary_instructions: |
-    Tres secciones breves, sin repetir el diff:
-    1. Qué cambia: el comportamiento observable, no la lista de archivos.
-    2. Determinismo: qué decisión pasa a depender de una regla y cuál sigue dependiendo del modelo. Si no aplica, escribe "Sin impacto".
-    3. Pruebas: comportamiento cubierto, huecos y un veredicto: suficiente, insuficiente o sin cambios que probar.
+    Tres líneas, una frase cada una y sin repetir el diff:
+    - Qué cambia: el comportamiento observable.
+    - Determinismo: qué decisión pasa a una regla o al modelo. Si no aplica, "Sin impacto".
+    - Pruebas: suficiente, insuficiente o sin cambios que probar, y el hueco principal.
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
   in_progress_fortune: false
+
+  # Etiquetas según el efecto del cambio. Solo se usan las de esta lista.
+  suggested_labels: true
+  auto_apply_labels: true
+  labeling_instructions:
+    - label: "bug"
+      instructions: "El PR corrige un resultado equivocado o un fallo."
+    - label: "enhancement"
+      instructions: "El PR añade una capacidad nueva o amplía una existente."
+    - label: "documentation"
+      instructions: "El PR solo cambia documentación."
+    - label: "reglas"
+      instructions: "Cambia lo que deciden los verificadores: ATT&CK, CWE, Sigma, decodificador o INDICATOR_TO_ATTACK."
+    - label: "chat"
+      instructions: "Cambia app/renegadesec_chat.py: recuperación de datos, instrucciones del sistema o interfaz."
+    - label: "datos"
+      instructions: "Cambia la generación del conjunto de datos, los catálogos o sus manifiestos en src/."
+    - label: "evaluacion"
+      instructions: "Cambia métricas, resultados de eval/ o cifras publicadas en README.md."
+    - label: "riesgo-determinismo"
+      instructions: "Un veredicto, ID, severidad o validación pasa a depender del texto del modelo, del azar, de la hora o de la red, o un dato no verificado se presenta como correcto o como falso. No la uses si el PR solo reduce ese riesgo."
+    - label: "falta-prueba"
+      instructions: "El PR cambia un comportamiento de app/ y ninguna prueba de tests/ lo ejercita."
 
   # La aprobación siempre la da una persona.
   auto_approvals:
@@ -52,7 +82,7 @@ reviews:
 
         Forma de los comentarios:
         - Indica la entrada concreta que falla, el resultado actual y el esperado, y propone el arreglo más pequeño.
-        - Un comentario por problema, en la línea afectada.
+        - Un comentario por problema, en la línea afectada. Junta en uno solo las pruebas que falten.
         - Omite estilo, nombres y mantenibilidad menor.
         - No pidas rediseñar código que el PR no toca. Si un problema ya existía, dilo.
 
@@ -138,12 +168,6 @@ reviews:
         instructions: |
           Si el PR no cambia el comportamiento de app/verifiers.py, el resultado es correcto.
           Si lo cambia, falla cuando ninguna prueba de tests/ ejercite el comportamiento nuevo. Indica cuál falta.
-      - name: "Copias de metrics.py"
-        mode: warning
-        uses_linked_issues: false
-        instructions: |
-          Si el PR no modifica src/metrics.py ni eval/metrics.py, el resultado es correcto.
-          Si modifica alguno, falla cuando los dos archivos no queden idénticos.
       - name: "Cifras respaldadas"
         mode: warning
         uses_linked_issues: false
