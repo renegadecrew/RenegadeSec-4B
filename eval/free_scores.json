@@ -1,0 +1,193 @@
+{
+ "date": "2026-12-25",
+ "questions": "eval/free_questions.json, 64 in each set, 8 of each type",
+ "environment": {
+  "gpu": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.24.1",
+  "peft": "0.22.0"
+ },
+ "adapters": {
+  "r16": {
+   "revision": "38783531bcaf19ee8945c2a8bad1a7655a25a6f1",
+   "weights_sha256": "689a0211581fbb250bbb2b40e3f72b236c368b30a884c0f2902fde4354a29a65"
+  },
+  "r32": {
+   "revision": "1a74b94785a8b72c7a2b964e4da9bb8c43f0e95f",
+   "weights_sha256": "ee52635e48442283b96777a471e72a8e236473fb1cb9ab7ecb9507afea7823ee"
+  }
+ },
+ "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+ "settings": {
+  "r16, r32, base": "SYSTEM_STRICT of app/renegadesec_chat.py, greedy, repetition_penalty 1.05, 320 new tokens, batches of 16",
+  "*_pro": "same with SYSTEM_PRO",
+  "app": "what the app does: missing_records answers when the record is not there, r16 when the question names a supplied record, and r32 otherwise"
+ },
+ "passed": {
+  "design": {
+   "r16": 51,
+   "r32": 56,
+   "base": 63,
+   "r16_pro": 44,
+   "r32_pro": 48,
+   "base_pro": 54,
+   "app": 60
+  },
+  "confirm": {
+   "r16": 52,
+   "r32": 56,
+   "base": 57,
+   "r16_pro": 42,
+   "r32_pro": 54,
+   "base_pro": 49,
+   "app": 59
+  }
+ },
+ "passed_by_type": {
+  "design": {
+   "r16": {
+    "by_name": 8,
+    "by_value": 7,
+    "compare": 5,
+    "filter": 6,
+    "count": 5,
+    "no_field": 6,
+    "no_record": 8,
+    "casual": 6
+   },
+   "r32": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 6,
+    "filter": 8,
+    "count": 8,
+    "no_field": 2,
+    "no_record": 8,
+    "casual": 8
+   },
+   "base": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 7,
+    "filter": 8,
+    "count": 8,
+    "no_field": 8,
+    "no_record": 8,
+    "casual": 8
+   },
+   "r16_pro": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 2,
+    "filter": 7,
+    "count": 3,
+    "no_field": 3,
+    "no_record": 6,
+    "casual": 7
+   },
+   "r32_pro": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 5,
+    "filter": 7,
+    "count": 5,
+    "no_field": 2,
+    "no_record": 5,
+    "casual": 8
+   },
+   "base_pro": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 5,
+    "filter": 7,
+    "count": 8,
+    "no_field": 3,
+    "no_record": 7,
+    "casual": 8
+   },
+   "app": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 6,
+    "filter": 8,
+    "count": 8,
+    "no_field": 6,
+    "no_record": 8,
+    "casual": 8
+   }
+  },
+  "confirm": {
+   "r16": {
+    "by_name": 8,
+    "by_value": 7,
+    "compare": 1,
+    "filter": 8,
+    "count": 8,
+    "no_field": 7,
+    "no_record": 8,
+    "casual": 5
+   },
+   "r32": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 5,
+    "filter": 8,
+    "count": 8,
+    "no_field": 4,
+    "no_record": 8,
+    "casual": 7
+   },
+   "base": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 2,
+    "filter": 8,
+    "count": 7,
+    "no_field": 8,
+    "no_record": 8,
+    "casual": 8
+   },
+   "r16_pro": {
+    "by_name": 6,
+    "by_value": 7,
+    "compare": 1,
+    "filter": 6,
+    "count": 4,
+    "no_field": 3,
+    "no_record": 7,
+    "casual": 8
+   },
+   "r32_pro": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 3,
+    "filter": 8,
+    "count": 8,
+    "no_field": 5,
+    "no_record": 7,
+    "casual": 7
+   },
+   "base_pro": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 2,
+    "filter": 6,
+    "count": 8,
+    "no_field": 2,
+    "no_record": 7,
+    "casual": 8
+   },
+   "app": {
+    "by_name": 8,
+    "by_value": 8,
+    "compare": 5,
+    "filter": 8,
+    "count": 8,
+    "no_field": 7,
+    "no_record": 8,
+    "casual": 7
+   }
+  }
+ }
+}
