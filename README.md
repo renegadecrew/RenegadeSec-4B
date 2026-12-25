@@ -38,7 +38,12 @@ tags:
 [![GGUF](https://img.shields.io/badge/Ollama-GGUF_Q4__K__M_|_Q5__K__M_|_Q8__0-black?style=flat-square)](https://huggingface.co/dev101x/RenegadeSec-4B-GGUF)
 [![License](https://img.shields.io/badge/License-Apache_2.0-green?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
 
-**RenegadeSec-4B v1.0** is a bilingual (English & Spanish) **Detection Engineering, Cyber Threat Intelligence (CTI), and AppSec** LoRA fine-tune of `Qwen/Qwen3.5-4B` built by **RenegadeCrew** ([`DevCop95`](https://github.com/DevCop95)).
+**RenegadeSec-4B v1.0** is a bilingual (English & Spanish) security assistant for **Detection Engineering, Cyber Threat Intelligence (CTI), and AppSec**, built by **RenegadeCrew** ([`DevCop95`](https://github.com/DevCop95)). It has two parts:
+
+- **The model writes.** It is a LoRA fine-tune of `Qwen/Qwen3.5-4B`.
+- **Rules check.** The [chat app](./app/renegadesec_chat.py) compares the ATT&CK IDs of every answer with the official catalog and checks the structure of its Sigma rules. This is [code](./app/verifiers.py), not the model: the same answer with the same catalog always gives the same result.
+
+The rules run only in the chat app. With Ollama or `transformers`, the answers of the model are not checked. `STRUCTURE OK` means that a Sigma rule is well formed, not that it detects the attack.
 
 ### Upgraded `r=32` Full-Layer LoRA + Verified 2026 RAG & Quantized Builds
 In addition to the original 9-catalog grounded reader (`296/300` held-out, `19/20` OOD), **v1.0** has been upgraded with a full-capacity **`r=32, alpha=64` MLP + Attention LoRA (`42,467,328` trainable params)** addressing real external industry benchmarks (**CTIBench**, **SecBench**, **Meta CyberSecEval 4 / CyberSOCEval**, strict no-duplicate-key Sigma YAML validation, and live 2026 CISA KEV/Nuclei RAG):
@@ -112,6 +117,8 @@ print(tok.decode(out[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True
 ## Quick Start — Live 2026 Auto-RAG + Deterministic STIX/Sigma Verifier Chat UI
 
 ```bash
+git clone https://github.com/renegadecrew/RenegadeSec-4B.git
+cd RenegadeSec-4B
 pip install transformers peft accelerate gradio pyyaml
 python app/renegadesec_chat.py
 ```
@@ -139,6 +146,8 @@ pytest tests -v
 | **Retention Check** | Official CTIBench `CTI-MCQ` (General CTI) | 200 | `64.0%` (`128/200`) | `63.5%` (`127/200`) | **Statistically tied** (`-0.5 pts`, 1 Q) — no forgetting |
 | **Retention Check** | Official `CyberMetric-80` (General Security) | 80 | `95.0%` (`76/80`) | `92.5%` (`74/80`) | **Strong retention** (`-2.5 pts`, 2 Qs) after `r=32` SFT |
 | **Closed-Book Limit** | Official CTIBench `CTI-ATE` Recall / Micro-F1 | 60 | `12.8%` R / `14.1%` F1 | `7.8%` R / `11.6%` F1 | Conservative output cuts FP by `62%`; pair with [`app/verifiers.py`](./app/verifiers.py) + STIX RAG for recall |
+
+> **Which adapter was measured:** the 300-case and 20-case results come from the first v1.0 adapter (`r=16`, [`eval/training.json`](./eval/training.json)). `eval/` has no such results for the `r=32` adapter that is published now. The other rows were measured with `r=32`.
 
 > **Why we report both Target Tasks and Retention Checks:** An aggressive `r=32` domain fine-tune (`42.47M` params) can easily break a 4B model's general knowledge. Running untouched third-party general MCQ suites (`CTI-MCQ`, `CyberMetric-80`) verifies **near-zero catastrophic forgetting** while demonstrating large gains on core SOC/CTI objectives (`+25.7 pts` grounded evidence reading, `+55.0 pts` OOD, `+1.5 pts` `CTI-RCM`, `-62%` ATT&CK false-positive alerts).
 
