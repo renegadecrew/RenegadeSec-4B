@@ -64,9 +64,11 @@ reviews:
     resolve_merge_conflict:
       enabled: false
 
-  # It only holds model answers.
+  # They only hold model answers. Their scores are in other files, and tests/test_figures.py compares both.
   path_filters:
     - "!eval/answers_v10.json"
+    - "!eval/held300_answers.json"
+    - "!eval/free_answers.json"
 
   path_instructions:
     - path: "**"
@@ -108,7 +110,9 @@ reviews:
         This is the project's rule engine.
         - The worst failure is accepting a wrong answer. The second is correcting a right one. Report the most likely input that causes each, not every possible one.
         - Without network or cache only BUILTIN_ATTACK is known. An ID missing from that map stays unverified; it cannot be said not to exist.
-        - ATTACK_STIX_URL points to a branch that changes. Any change to loading or caching must make it possible to know which version was used.
+        - ATTACK_VERSION pins the ATT&CK catalog, and the name of its cache includes it. Flag any download without a fixed version.
+        - Records: whether a requested ID has a record is a fact that missing_records decides. The model is not asked.
+        - check_records compares IDs, dates, decimal numbers and field values. It does not understand sentences, so "no problems" is shown as data found, never as correct. Do not ask for lists of phrases such as "not present".
         - YAML in answers is loaded only with StrictNoDupLoader, which inherits from SafeLoader and rejects duplicate keys.
         - Sigma: besides the syntax, condition must exist and use only defined selections.
         - Base64 content is decoded as text. It must never run.
@@ -120,6 +124,8 @@ reviews:
         Joins data retrieval, the model and the verifiers.
         - No model answer may reach the user without going through the verifiers.
         - What a rule or a catalog can answer must not depend on the model.
+        - The base model and both adapters are loaded by commit. Flag a revision that is missing or is a branch.
+        - Generation must stop at the end of the turn (<|im_end|>), not only at <|endoftext|>.
         - An approximate name match is not an exact match: it must not present one CVE as another.
         - Retrieved records and user text are untrusted: they must not be able to change the system instructions.
         - Downloads need a timeout. If they fail, the interface must say which data is missing.
@@ -138,7 +144,7 @@ reviews:
         src/metrics.py and eval/metrics.py are identical copies. Flag any change applied to only one.
         A change in scoring invalidates the published figures: ask for the affected results to be regenerated.
 
-    - path: "src/{build_catalog,build_stage2,corpus,prepare}.py"
+    - path: "src/{build_catalog,build_stage2,corpus,prepare,prepare_free}.py"
       instructions: |
         Dataset generation.
         - It must be reproducible: fixed seeds, stable order and sources pinned to the commit in src/upstream-manifest.json.
