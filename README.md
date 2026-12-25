@@ -148,9 +148,9 @@ pytest tests -v
 | **Retention Check** | Official `CyberMetric-80` (General Security) | 80 | `95.0%` (`76/80`) | `92.5%` (`74/80`) | **Strong retention** (`-2.5 pts`, 2 Qs) after `r=32` SFT |
 | **Closed-Book Limit** | Official CTIBench `CTI-ATE` Recall / Micro-F1 | 60 | `12.8%` R / `14.1%` F1 | `7.8%` R / `11.6%` F1 | Conservative output cuts FP by `62%`; pair with [`app/verifiers.py`](./app/verifiers.py) + STIX RAG for recall |
 
-> **The published adapter lost most of the grounded reading.** Earlier versions of this page gave it the `296/300` and `19/20` of the first adapter. Measured on 2026-12-25 with the same 300 questions, it gets `216/300`. All the figures in this table are now from the published `r=32` adapter or its GGUF files.
+> **The published adapter did not learn the grounded reading of the first one.** It was trained separately: the weights of the two adapters are unrelated. Earlier versions of this page gave it the `296/300` and `19/20` of the first adapter. Measured on 2026-12-25 with the same 300 questions, it gets `216/300`. All the figures in this table are now from the published `r=32` adapter or its GGUF files.
 
-> **Why we report both Target Tasks and Retention Checks:** an aggressive `r=32` domain fine-tune (`42.47M` params) can easily break what a 4B model already knew. The third-party MCQ suites (`CTI-MCQ`, `CyberMetric-80`) show that general knowledge is mostly kept. The 300-case suite shows what the first adapter had learned and this one did not keep.
+> **Why we report both Target Tasks and Retention Checks:** an aggressive `r=32` domain fine-tune (`42.47M` params) can easily break what a 4B model already knew. The third-party MCQ suites (`CTI-MCQ`, `CyberMetric-80`) show that general knowledge is mostly kept. The 300-case suite shows a skill that only the first adapter has.
 
 ---
 
@@ -167,6 +167,7 @@ The model answers from supplied records and cites them. Training, validation, an
 
 - **Typical failures of the published adapter:** it says that a record is missing when it was supplied, or gives the right data without its citation.
 - **Checks of the setup:** the first adapter works as a control, with `294` now and `296` in its original run. One question at a time, the published adapter passes `28` of the first 40, against `27` in batches.
+- **Limits of the grader:** it fails 9 correct refusals of the published adapter, all in Spanish, because it does not know phrases like "no existe". Counting them, the published adapter would get `225/300`. All the questions follow a few fixed templates and name the ID of the record, so free questions may give other results.
 - **Original run** ([`eval/scores.json`](./eval/scores.json)): base `219`, base with two examples `267`, first adapter `296`.
 - **20 unscripted questions** ([`eval/ood20.json`](./eval/ood20.json)): base `8/20`, first adapter `19/20`. The published adapter has not been measured, because the records and the grader of that test are not in this repository.
 
