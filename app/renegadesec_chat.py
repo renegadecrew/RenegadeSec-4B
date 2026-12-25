@@ -20,8 +20,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from verifiers import (
     load_attack_stix_map,
     safe_decode_ps_enc,
+    sigma_badge,
+    stix_badge,
     suggest_attack_candidates,
-    validate_sigma_yaml_blocks,
     verify_and_annotate_attack_ids,
 )
 
@@ -215,11 +216,8 @@ def main():
 
         # Post-generation deterministic STIX ID & Strict Sigma YAML verification!
         ans_verified, att_warns = verify_and_annotate_attack_ids(ans, user_msg, attack_map)
-        yaml_checks = validate_sigma_yaml_blocks(ans_verified)
-        yaml_badge = ""
-        if yaml_checks:
-            yaml_badge = " | Sigma YAML: " + ", ".join("VALID" if ok else f"WARN({msg})" for ok, msg in yaml_checks)
-        stix_badge = f" | STIX check: {'OK' if not att_warns else 'CORRECTED(' + '; '.join(att_warns) + ')'}"
+        yaml_badge = sigma_badge(ans_verified, user_msg)
+        att_badge = stix_badge(ans, user_msg, att_warns, attack_map)
 
         disp = ans_verified
         if decoded:
@@ -229,7 +227,7 @@ def main():
         history.append({"role": "user", "content": user_msg})
         history.append({"role": "assistant", "content": disp})
         cites = sorted(set(CITE_RE.findall(ans_verified)))
-        return "", history, f"Time: {dt:.2f}s | Citations: {cites or 'none'}{stix_badge}{yaml_badge}"
+        return "", history, f"Time: {dt:.2f}s | Citations: {cites or 'none'}{att_badge}{yaml_badge}"
 
     with gr.Blocks(title="RenegadeSec-4B v1.0 — Live 2026 Chat + STIX Verifier") as demo:
         gr.Markdown(

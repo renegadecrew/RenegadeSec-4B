@@ -9,6 +9,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "app"))
 from verifiers import (
     BUILTIN_ATTACK,
     safe_decode_ps_enc,
+    sigma_badge,
+    stix_badge,
     suggest_attack_candidates,
     validate_sigma_yaml_blocks,
     verify_and_annotate_attack_ids,
@@ -112,13 +114,13 @@ def test_attack_id_supported_by_the_question_is_not_corrected(query, ans):
 ])
 def test_attack_wrong_label_is_corrected_even_if_both_ids_are_expected(query, ans):
     _, warns = verify_and_annotate_attack_ids(ans, query, BUILTIN_ATTACK)
-    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
+    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
 
 
 def test_attack_scattered_words_are_not_the_official_name():
     ans = "T1003.005 steals credentials from lsass with minidump. Cached copies stay in the domain store."
     _, warns = verify_and_annotate_attack_ids(ans, "comsvcs.dll MiniDump on lsass.exe", BUILTIN_ATTACK)
-    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
+    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
 
 
 @pytest.mark.parametrize("ans", [
@@ -175,3 +177,345 @@ def test_decoder_accepts_every_powershell_flag_form(flag):
 
 def test_decoder_ignores_flag_inside_a_word():
     assert safe_decode_ps_enc("install some-e QUJDREVGR0hJSktMTU5P") == []
+
+
+# Small extract of the official catalog, with techniques the built-in list does not have
+STIX = {
+    **BUILTIN_ATTACK,
+    "T1021.004": ("SSH", "lateral-movement"),
+    "T1110": ("Brute Force", "credential-access"),
+    "T1110.001": ("Password Guessing", "credential-access"),
+    "T1543.002": ("Systemd Service", "persistence"),
+    "T1583.005": ("Botnet", "resource-development"),
+    "T1584.005": ("Botnet", "resource-development"),
+}
+
+
+@pytest.mark.parametrize("ans, cited, real", [
+    # Real answers of the model without the STIX hint
+    ("**T1558.002 \u2014 OS Credential Dumping: LSASS Memory** (T\u00e1ctica: `Credential Access`).", "T1558.002", "T1003.001 (LSASS Memory)"),
+    ("**T1558.003 \u2014 OS Credential Dumping: Security Account Manager**", "T1558.003", "T1003.002 (Security Account Manager)"),
+    ("**T1003.001 \u2014 OS Credential Dumping: NTDS**", "T1003.001", "T1003.003 (NTDS)"),
+    ("**T1552.003 \u2014 DCSync** (Tactic: `Credential Access`).", "T1552.003", "T1003.006 (DCSync)"),
+    ("**T1558.003 \u2014 AS-REP Roasting**", "T1558.003", "T1558.004 (AS-REP Roasting)"),
+    ("**T1543.002 \u2014 Scheduled Task** (Tactic: `Persistence`).", "T1543.002", "T1053.005 (Scheduled Task)"),
+    # Other ways to write the pair
+    ("LSASS Memory (T1003.005). Referencia: T1003.001.", "T1003.005", "T1003.001 (LSASS Memory)"),
+    ("T1003.005, LSASS Memory. Reference ID: T1003.001.", "T1003.005", "T1003.001 (LSASS Memory)"),
+    ("| T1110 | DCSync |", "T1110", "T1003.006 (DCSync)"),
+    ("T1110 \u2014 Botnet", "T1110", "T1583.005/T1584.005 (Botnet)"),
+])
+def test_attack_id_next_to_another_official_name_is_corrected(ans, cited, real):
+    annotated, warns = verify_and_annotate_attack_ids(ans, "", STIX)
+    known = f" ({STIX[cited][0]})" if cited in STIX else ""
+    real_id, name = real[:-1].split(" (")
+    tactic = STIX[real_id.split("/")[0]][1]
+    is_a = f"is officially *{STIX[cited][0]}* (`{STIX[cited][1]}`)" if known else f"is not *{name}*"
+    assert warns == [f"Mismatch: {cited}{known} -> corrected to {real}"]
+    assert annotated == (
+        f"{ans}\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n"
+        f"- **Verified STIX correction:** `{cited}` {is_a}; the correct official ID for *{name}* is **`{real_id}`** (`{tactic}`)."
+    )
+
+
+@pytest.mark.parametrize("query, ans", [
+    ("lsass and mscash", "T1003.005 (OS Credential Dumping: MS-CASH)"),
+    ("lsass and mscash", "LSASS Memory: T1003.001 \u2014 Cached Domain Credentials: T1003.005"),
+    ("lsass and mscash", "T1003.001 LSASS Memory \u2014 T1003.005 Cached Domain Credentials"),
+    ("lsass", "T1003.002 \u2014 Security **Account** Manager"),
+    ("lsass", "T1003.002, LSASS Memory (T1003.001)"),
+    ("lsass", "T1003.001 and T1003.002: LSASS Memory and Security Account Manager."),
+    ("lsass", "Security Account Manager and LSASS Memory: T1003.002 and T1003.001"),
+    ("lsass and reg save hklm\\sam", "SAM: T1003.002 \u2014 LSASS Memory: T1003.001"),
+    ("", "T1003.005 \u2014 OS Credential Dumping"),
+    # A file is not the technique of the same name
+    ("lsass", "T1003.001 (rundll32.exe comsvcs.dll MiniDump)"),
+    ("lsass", "**T1003.001** \u2014 `rundll32.exe` loads comsvcs.dll"),
+    ("", "T1021.004 (mshta.exe parent)"),
+    # Lists where some names are not the official ones
+    ("", "T1003.003 y T1003.002: NTDS y SAM"),
+    ("", "SAM, DCSync: T1003.002, T1003.006"),
+    ("", "T1218.011, T1003.001 (Rundll32, LSASS dump)"),
+    ("ntds.dit", "T1003.003, T1003.006: ntds.dit, DCSync"),
+    ("", "T1003.001 and T1003.003: LSASS Memory dump and ntds.dit copy"),
+    ("", "T1003.001 and T1021.004: LSASS Memory (dump) and PS"),
+    # The parent technique is named first
+    ("lsass", "| T1003.001 | OS Credential Dumping | LSASS Memory |"),
+    ("lsass and mscash", "OS Credential Dumping: T1003.005 \u2014 LSASS Memory: T1003.001"),
+    ("", "| OS Credential Dumping | T1003.003 | NTDS | \u2014 T1003.002 \u2014 SAM"),
+    ("", "T1053.005 \u2014 Scheduled Task \u2014 Scheduled Task: T1053.005 \u2014 Scheduled Task (T1053.005) \u2014 Mshta: T1218.005"),
+    ("", "T1110 \u2014 LSASS Memory access with guessed passwords"),
+    ("", "T1110 \u2014 Password Guessing"),
+    ("", "T1110.001 \u2014 Brute Force: SSH"),
+    ("", "T1110 is often followed by DCSync"),
+    ("", "T1059.001 \u2260 DCSync"),
+    ("", "T1059.001 != DCSync"),
+])
+def test_attack_correct_or_uncertain_pair_is_not_corrected(query, ans):
+    assert verify_and_annotate_attack_ids(ans, query, STIX) == (ans, [])
+
+
+@pytest.mark.parametrize("attack_map, note, source", [
+    (BUILTIN_ATTACK, " (offline fallback list)", "Correction from the local ATT&CK list"),
+    (STIX, "", "Verified STIX correction"),
+])
+@pytest.mark.parametrize("ans, query, cited, is_a", [
+    ("T9999 \u2014 LSASS Memory", "", "T9999", "is not *LSASS Memory*"),
+    ("T1003.005 \u2014 LSASS Memory", "", "T1003.005 (Cached Domain Credentials)", "is officially *Cached Domain Credentials* (`credential-access`)"),
+    ("Use T1003.005.", "lsass", "T1003.005 (Cached Domain Credentials)", "is officially *Cached Domain Credentials* (`credential-access`)"),
+])
+def test_attack_correction_names_its_source(ans, query, cited, is_a, attack_map, note, source):
+    assert verify_and_annotate_attack_ids(ans, query, attack_map) == (
+        f"{ans}\n\n---\n**Deterministic MITRE ATT&CK STIX verifier:**\n- **{source}:** `{cited.split(' ')[0]}` {is_a}; "
+        "the correct official ID for *LSASS Memory* is **`T1003.001`** (`credential-access`).",
+        [f"Mismatch: {cited} -> corrected to T1003.001 (LSASS Memory){note}"],
+    )
+
+
+def test_attack_look_alike_letters_do_not_break_the_check():
+    # Ignoring case, the regular expression accepts a dotless i, but the catalog has no such name
+    stix = {**STIX, "T1566": ("Phishing", "initial-access")}
+    for ans in ("T1566 \u2014 Ph\u0131shing", "T1110 \u2014 Ph\u0131shing"):
+        assert verify_and_annotate_attack_ids(ans, "", stix) == (ans, [])
+
+
+def test_attack_every_official_pair_is_accepted():
+    for tid, (name, _) in STIX.items():
+        for ans in (f"{tid} \u2014 {name}", f"{name} ({tid})", f"| {tid} | {name} |"):
+            assert verify_and_annotate_attack_ids(ans, "", STIX) == (ans, [])
+
+
+def test_attack_long_separator_is_checked():
+    # With quadratic backtracking this input takes minutes and the CI job times out
+    without_parent = {k: v for k, v in BUILTIN_ATTACK.items() if k != "T1003"}
+    _, warns = verify_and_annotate_attack_ids("T1003.002 " + "-" * 100000 + "x", "lsass", without_parent)
+    assert warns == ["Mismatch: T1003.002 (Security Account Manager) -> corrected to T1003.001 (LSASS Memory) (offline fallback list)"]
+
+
+@pytest.mark.parametrize("query, ans", [
+    ("lsass and mscash", "T1003.005 (LSASS Memory dump)"),
+    ("lsass", "T1003.005 - LSASS Memory technique. See T1003.001."),
+    ("comsvcs.dll MiniDump on lsass.exe", "Use T1003.005 \u2014 LSASS Memory (T1003.001)."),
+    ("lsass", "T1003.005 \u2014 Cached Domain Credentials, T1003.005 \u2014 LSASS Memory"),
+    ("lsass", "T1003.005 \u2014 OS Credential Dumping (LSASS Memory technique). See T1003.001."),
+    ("lsass and ntds.dit", "NTDS: T1003.003, T1003.005 \u2014 LSASS Memory"),
+    ("", "NTDS technique: T1003.003, T1003.005 \u2014 LSASS Memory"),
+    ("lsass and mscash", "T1003.005 \u2014 OS Credential Dumping LSASS Memory technique. See T1003.001."),
+    ("lsass and mscash", "OS Credential Dumping: T1003.005 \u2014 LSASS Memory technique. See T1003.001."),
+    ("lsass", "| T1003.005 | OS Credential Dumping | LSASS Memory |"),
+    ("", "OS Credential Dumping (NTDS): T1003.003 and T1003.005 (LSASS Memory)"),
+    ("", "T1003.006 \u2014 DCSync and NTDS: T1003.003 and T1003.005: LSASS Memory"),
+    ("", "T1003.003 and T1003.005: NTDS and LSASS Memory"),
+    ("", "LSASS Memory and NTDS: T1003.005 and T1003.003"),
+    ("", "By an admin, NTDS: T1003.003, T1003.005 \u2014 LSASS Memory, T1218.005 \u2014 Mshta"),
+    ("", "Mshta: T1218.005 \u2014 LSASS Memory: T1003.005"),
+    ("", "T1003.005 (t\u00e9cnica LSASS Memory)"),
+])
+def test_attack_sibling_pair_inside_a_sentence_is_corrected(query, ans):
+    _, warns = verify_and_annotate_attack_ids(ans, query, STIX)
+    assert warns == ["Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)"]
+
+
+@pytest.mark.parametrize("ans", [
+    "T1003.001 and T1003.003: NTDS and LSASS Memory",
+    "NTDS and LSASS Memory: T1003.001 and T1003.003",
+])
+def test_attack_swapped_list_is_corrected(ans):
+    _, warns = verify_and_annotate_attack_ids(ans, "", STIX)
+    assert warns == [
+        "Mismatch: T1003.001 (LSASS Memory) -> corrected to T1003.003 (NTDS)",
+        "Mismatch: T1003.003 (NTDS) -> corrected to T1003.001 (LSASS Memory)",
+    ]
+
+
+@pytest.mark.parametrize("second", ["LSASS Memory", "OS Credential Dumping (LSASS Memory)", "OS Credential Dumping | LSASS Memory |"])
+def test_attack_every_wrong_name_of_an_id_is_corrected(second):
+    _, warns = verify_and_annotate_attack_ids(f"T1003.005 \u2014 DCSync\nT1003.005 \u2014 {second}", "", STIX)
+    assert warns == [
+        "Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.006 (DCSync)",
+        "Mismatch: T1003.005 (Cached Domain Credentials) -> corrected to T1003.001 (LSASS Memory)",
+    ]
+
+
+@pytest.mark.parametrize("query, tid", [
+    ("Exact ATT&CK ID for AS-REP roasting?", "T1558.004"),
+    ("ASREPRoasting", "T1558.004"),
+    ("AS-REP-roast", "T1558.004"),
+    ("Mapea Kerberoasting a ATT&CK", "T1558.003"),
+    ("a kerberoasted account", "T1558.003"),
+])
+def test_attack_hint_recognises_roasting_forms(query, tid):
+    name, tactic = BUILTIN_ATTACK[tid]
+    assert suggest_attack_candidates(query, BUILTIN_ATTACK) == [f"- [{tid}] {name} | tactics={tactic}"]
+
+
+def test_attack_hint_ignores_similar_words():
+    assert suggest_attack_candidates("coffee roasting report", BUILTIN_ATTACK) == []
+
+
+FILTER_RULE = """```yaml
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    CommandLine|contains: MiniDump
+  selection_b:
+    Image|endswith: dump.exe
+  filter_main:
+    {field}:
+    - {value}
+    - backup.dll
+  filter_b:
+    CommandLine|contains: benign_marker
+  condition: {condition}
+```"""
+
+
+def filter_rule(condition, field="CommandLine|contains", value="comsvcs.dll"):
+    return FILTER_RULE.format(condition=condition, field=field, value=value)
+
+
+@pytest.mark.parametrize("condition", [
+    "selection and not filter_main",
+    "selection and not 1 of filter_*",
+    "selection and not (filter_main or filter_b)",
+    "not filter_main and selection",
+    "(selection or selection_b) and not filter_main",
+    "(selection and not filter_main) or (selection_b and not filter_main)",
+    "[selection and not filter_main, selection_b and not 1 of filter_*]",
+])
+def test_sigma_filter_that_discards_text_of_the_question_is_reported(condition):
+    assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [
+        (True, "filter discards command lines with: comsvcs.dll")
+    ]
+
+
+@pytest.mark.parametrize("condition", [
+    "selection and filter_main",
+    "selection or not filter_main",
+    "selection_b or (selection and not filter_main)",
+    "[selection, selection and not filter_main]",
+    "selection and not (filter_main and filter_b)",
+    "selection and not all of filter_*",
+    "selection and not not filter_main",
+])
+def test_sigma_rule_that_can_still_match_has_no_note(condition):
+    assert validate_sigma_yaml_blocks(filter_rule(condition), "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
+
+
+@pytest.mark.parametrize("field, value", [
+    ("CommandLine|contains|all", "comsvcs.dll"),
+    ("CommandLine|contains", "comsvcs.dll benign_marker"),
+    ("CommandLine|contains", "'\"comsvcs.dll\"'"),
+    ("CommandLine|contains", "'\\comsvcs.dll'"),
+    ("CommandLine|endswith", "comsvcs.dll"),
+    ("CommandLine", "comsvcs.dll"),
+    ("ImageLoaded|contains", "comsvcs.dll"),
+    ("CommandLine|base64|contains", "comsvcs.dll"),
+    ("CommandLine|contains|cased", "COMSVCS.DLL"),
+])
+def test_sigma_filter_narrower_than_the_text_has_no_note(field, value):
+    rule = filter_rule("selection and not filter_main", field, value)
+    assert validate_sigma_yaml_blocks(rule, "Detect the LSASS dump with comsvcs.dll") == [(True, "STRICT_YAML_OK")]
+
+
+@pytest.mark.parametrize("query, noted", [
+    ("", False),
+    ("Detecta volcados de memoria", False),
+    ("Detect comsvcs.dll2", False),
+    # The note is the same whatever the user wants: the code does not guess it
+    ("Detect COMSVCS.DLL", True),
+    ("Detect MiniDump but not comsvcs.dll", True),
+])
+def test_sigma_note_only_depends_on_the_text_of_the_question(query, noted):
+    message = "filter discards command lines with: comsvcs.dll" if noted else "STRICT_YAML_OK"
+    assert validate_sigma_yaml_blocks(filter_rule("selection and not filter_main"), query) == [(True, message)]
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("_helper", (True, "STRICT_YAML_OK")),
+    ("helper", (True, "filter discards command lines with: comsvcs.dll")),
+    ('""', (True, "filter discards command lines with: comsvcs.dll")),
+])
+def test_sigma_them_ignores_helper_selections(name, expected):
+    rule = f"""```yaml
+logsource:
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: backup.exe
+  {name}:
+    CommandLine|contains: comsvcs.dll
+  condition: not 1 of them
+```"""
+    assert validate_sigma_yaml_blocks(rule, "Detect comsvcs.dll") == [expected]
+
+
+@pytest.mark.parametrize("condition, error", [
+    ("(selection and not filter_main", "unexpected end"),
+    ("selection and not filter_main)", "unexpected ')'"),
+    ("selection and and filter_main", "unexpected 'and'"),
+    ("selection and", "unexpected end"),
+    ("selection filter_main", "unexpected 'filter_main'"),
+    ("1 of", "unexpected end"),
+    ("selection of filter_*", "unexpected 'selection of filter_*'"),
+    ("selection && filter_main", "unexpected character"),
+    pytest.param("(" * 5000 + "selection" + ")" * 5000, "too many nested parentheses", id="deeply nested"),
+])
+def test_sigma_malformed_condition_is_rejected(condition, error):
+    assert validate_sigma_yaml_blocks(filter_rule(condition)) == [(False, f"Sigma condition is malformed: {error}")]
+
+
+def test_sigma_badge_uses_the_question():
+    rule = filter_rule("selection and not filter_main")
+    assert sigma_badge(rule, "Detecta comsvcs.dll") == " | Sigma YAML: STRUCTURE OK (filter discards command lines with: comsvcs.dll)"
+    assert sigma_badge(rule, "") == " | Sigma YAML: STRUCTURE OK"
+    assert sigma_badge("No rule here", "Detecta comsvcs.dll") == ""
+    assert sigma_badge(filter_rule("selection and"), "") == " | Sigma YAML: WARN(Sigma condition is malformed: unexpected end)"
+
+
+def test_sigma_selection_named_like_a_yaml_boolean():
+    rule = "```yaml\nlogsource:\n  product: windows\ndetection:\n  selection:\n    Image: a\n  on:\n    User: x\n  condition: {}\n```"
+    assert validate_sigma_yaml_blocks(rule.format("selection and on")) == [(True, "STRICT_YAML_OK")]
+    assert validate_sigma_yaml_blocks(rule.format("selection and off")) == [(False, "Sigma condition uses undefined selection(s): off")]
+
+
+@pytest.mark.parametrize("condition, expected", [
+    ("1", "Sigma 'detection' has no 'condition'"),
+    ("1 of missing*", "Sigma condition uses undefined selection(s): missing*"),
+])
+def test_sigma_condition_without_text_or_match_is_rejected(condition, expected):
+    rule = f"```yaml\nlogsource:\n  product: windows\ndetection:\n  selection:\n    Image: a\n  condition: {condition}\n```"
+    assert validate_sigma_yaml_blocks(rule) == [(False, expected)]
+
+
+@pytest.mark.parametrize("query, ans, expected", [
+    ("", "**T1003.001 \u2014 OS Credential Dumping: LSASS Memory**", "OK"),
+    ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1003.001", "OK"),
+    ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1003\n- attack.t1003.001", "OK"),
+    ("comsvcs.dll MiniDump on lsass.exe", "tags:\n- attack.t1110\n- attack.t1003.001", "UNVERIFIED(T1110 is officially Brute Force)"),
+    ("What is CVE-2025-5777?", "[CVE-2025-5777] is an OOB memory read.", "NO ATT&CK ID"),
+    ("", "T1110 \u2014 LSASS Memory", "CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory))"),
+    # Real answers with a wrong ID and an invented or extended name
+    ("What is the exact MITRE ATT&CK ID for NTDS?", "**T1543.002 \u2014 Domain Controller OS Credential Dumping: NTDS**",
+     "UNVERIFIED(T1543.002 is officially Systemd Service)"),
+    ("", "**T1558.003 \u2014 Domain Controller Object Dumping** (covers NTDS/SAM/DCSync).",
+     "UNVERIFIED(T1558.003 is officially Kerberoasting)"),
+    ("", "T1003.006 \u2014 OS Credential Dumping", "UNVERIFIED(T1003.006 is officially DCSync)"),
+    # A correction to T1110.001 says nothing about T1110
+    ("", "T1021.004 \u2014 Password Guessing. T1110.001 and T1110.",
+     "CORRECTED(Mismatch: T1021.004 (SSH) -> corrected to T1110.001 (Password Guessing)), UNVERIFIED(T1110 is officially Brute Force)"),
+    ("", "T1110 \u2014 LSASS Memory. T1021.004 too.",
+     "CORRECTED(Mismatch: T1110 (Brute Force) -> corrected to T1003.001 (LSASS Memory)), UNVERIFIED(T1021.004 is officially SSH)"),
+])
+def test_stix_badge_says_ok_only_if_every_id_is_supported(query, ans, expected):
+    _, warns = verify_and_annotate_attack_ids(ans, query, STIX)
+    assert stix_badge(ans, query, warns, STIX) == f" | STIX check: {expected}"
+
+
+def test_stix_badge_does_not_call_an_unlisted_id_corrected():
+    _, warns = verify_and_annotate_attack_ids("T1110 \u2014 Brute Force", "", BUILTIN_ATTACK)
+    assert stix_badge("T1110 \u2014 Brute Force", "", warns, BUILTIN_ATTACK) == (
+        " | STIX check: UNVERIFIED(Unverified ATT&CK ID T1110 (offline fallback list))"
+    )

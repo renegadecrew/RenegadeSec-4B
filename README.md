@@ -47,7 +47,7 @@ In addition to the original 9-catalog grounded reader (`296/300` held-out, `19/2
 - **MITRE ATT&CK Extraction (`CTIBench CTI-ATE`):** trained on `400` official Enterprise ATT&CK STIX descriptions + contrastive sub-technique pairs.
 - **Production Sigma YAML Generation:** trained on `380` real SigmaHQ rules validated with strict no-duplicate-key YAML parsing (prioritizing `|contains|all` and `OriginalFileName`).
 - **AppSec Hardening & SOC Honesty:** secure code patching, Nginx `off-by-slash` (`CWE-22`), benign log hallucination traps, safe offline Base64 UTF-16LE triage, and bilingual (EN/ES) indirect prompt injection defense.
-- **Live 2026 Auto-RAG + Deterministic STIX/Sigma Verifier Chat App ([`app/renegadesec_chat.py`](./app/renegadesec_chat.py), [`app/verifiers.py`](./app/verifiers.py)):** combines `RenegadeSec-4B v1.0` with live CISA KEV (`2026.12.22`), Nuclei 2024–2026, LOLBAS, and official MITRE ATT&CK STIX lookup, pre-retrieval STIX hints + post-generation sibling ATT&CK sub-technique ID↔name verification (catching e.g. `T1003.002` vs `T1003.001`), strict no-duplicate-key Sigma YAML validation, deterministic anti-hallucination abstention on unknown/fake CVEs, and an offline PowerShell `-EncodedCommand` UTF-16LE decoder.
+- **Live 2026 Auto-RAG + Deterministic STIX/Sigma Verifier Chat App ([`app/renegadesec_chat.py`](./app/renegadesec_chat.py), [`app/verifiers.py`](./app/verifiers.py)):** combines `RenegadeSec-4B v1.0` with live CISA KEV (`2026.12.22`), Nuclei 2024–2026, LOLBAS, and official MITRE ATT&CK STIX lookup, pre-retrieval STIX hints + post-generation ATT&CK ID↔official-name verification (catching e.g. `T1558.002 — LSASS Memory`), strict no-duplicate-key Sigma YAML validation, deterministic anti-hallucination abstention on unknown/fake CVEs, and an offline PowerShell `-EncodedCommand` UTF-16LE decoder.
 
 ---
 
@@ -116,11 +116,11 @@ pip install transformers peft accelerate gradio pyyaml
 python app/renegadesec_chat.py
 ```
 
-Verify the deterministic ATT&CK STIX, strict Sigma YAML (`StrictNoDupLoader`), and offline PowerShell UTF-16LE decoder unit tests locally (`34/34` passing):
+Verify the deterministic ATT&CK STIX, strict Sigma YAML (`StrictNoDupLoader`), and offline PowerShell UTF-16LE decoder unit tests locally (`170/170` passing):
 
 ```bash
 pip install pytest pyyaml
-pytest tests/test_verifiers.py -v
+pytest tests -v
 ```
 
 ---
