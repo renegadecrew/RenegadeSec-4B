@@ -1,0 +1,41 @@
+RenegadeSec-4B
+Copyright 2026 RenegadeCrew (DevCop95 / Yared Henriquez)
+
+This project includes or is derived from the third-party material listed below.
+Each source keeps its own license, which the Apache License 2.0 of this project
+does not replace.
+
+MITRE ATT&CK - technique IDs, names and tactics
+  https://attack.mitre.org/resources/legal-and-branding/terms-of-use/
+  (c) 2026 The MITRE Corporation. This work is reproduced and distributed with
+  the permission of The MITRE Corporation.
+
+Qwen3.5-4B (base model) - Apache License 2.0
+  https://huggingface.co/Qwen/Qwen3.5-4B
+
+SigmaHQ rules - Detection Rule License (DRL) 1.1
+  https://github.com/SigmaHQ/sigma
+
+LOLBAS - GNU General Public License v3.0
+  https://github.com/LOLBAS-Project/LOLBAS
+
+LOLRMM - Apache License 2.0
+  https://github.com/magicsword-io/LOLRMM
+
+Atomic Red Team - MIT License
+  https://github.com/redcanaryco/atomic-red-team
+
+Elastic detection rules - Elastic License 2.0
+  https://github.com/elastic/detection-rules
+
+Azure Sentinel - MIT License
+  https://github.com/Azure/Azure-Sentinel
+
+Nuclei templates - MIT License
+  https://github.com/projectdiscovery/nuclei-templates
+
+CTIBench (evaluation only) - CC BY-NC-SA 4.0
+  https://github.com/xashru/cti-bench
+
+Commits used for LOLBAS, LOLRMM, Atomic Red Team, Elastic and Azure Sentinel are
+recorded in src/upstream-manifest.json.
