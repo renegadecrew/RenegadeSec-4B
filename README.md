@@ -46,7 +46,9 @@ tags:
 The rules run only in the chat app. With Ollama or `transformers`, the answers of the model are not checked. `STRUCTURE OK` means that a Sigma rule is well formed, not that it detects the attack.
 
 ### Upgraded `r=32` Full-Layer LoRA + Verified 2026 RAG & Quantized Builds
-In addition to the original 9-catalog grounded reader (`296/300` held-out, `19/20` OOD), **v1.0** has been upgraded with a full-capacity **`r=32, alpha=64` MLP + Attention LoRA (`42,467,328` trainable params)** addressing real external industry benchmarks (**CTIBench**, **SecBench**, **Meta CyberSecEval 4 / CyberSOCEval**, strict no-duplicate-key Sigma YAML validation, and live 2026 CISA KEV/Nuclei RAG):
+The first v1.0 adapter (`r=16`) was a grounded reader of 9 catalogs. The one published now is a full-capacity **`r=32, alpha=64` MLP + Attention LoRA (`42,467,328` trainable params)** that addresses real external industry benchmarks (**CTIBench**, **SecBench**, **Meta CyberSecEval 4 / CyberSOCEval**, strict no-duplicate-key Sigma YAML validation, and live 2026 CISA KEV/Nuclei RAG). It reads supplied records worse than the first one: see [Benchmarks](#1-grounded-9-catalog-held-out-benchmark-300-unseen-cases).
+
+What it was trained on, and the chat app:
 
 - **Exact CWE Root-Cause Mapping (`CTIBench CTI-RCM`):** trained on MITRE CWE Top 35 + `372` real ProjectDiscovery Nuclei single-CWE vulnerability descriptions (ES & EN).
 - **MITRE ATT&CK Extraction (`CTIBench CTI-ATE`):** trained on `400` official Enterprise ATT&CK STIX descriptions + contrastive sub-technique pairs.
@@ -132,14 +134,13 @@ pytest tests -v
 
 ---
 
-## Verified Benchmarks (`870` Total Evaluated Cases)
+## Verified Benchmarks
 
 ### At a Glance: `Qwen/Qwen3.5-4B` (Base) vs. `RenegadeSec-4B v1.0`
 
 | Category | Evaluation Suite | N | `Qwen3.5-4B` (Base) | **`RenegadeSec-4B v1.0`** | Delta & Interpretation |
 |---|---|---:|---:|---:|---|
-| **Target Task** | Grounded 9-Catalog Reading + `[ID]` Citations | 300 | `73.0%` (`219/300`) | **`98.7%` (`296/300`)** | **`+25.7 pts`** (`300/300` zero prompt-injection leaks) |
-| **Target Task** | Unscripted Out-of-Distribution (OOD) Stress | 20 | `40.0%` (`8/20`) | **`95.0%` (`19/20`)** | **`+55.0 pts`** grounded generalization |
+| **Target Task** | Grounded 9-Catalog Reading + `[ID]` Citations | 300 | `70.7%` (`212/300`) | `72.0%` (`216/300`) | **No clear improvement** (`+1.3 pts`, 4 cases). The first adapter (`r=16`) gets `98.0%` (`294/300`) |
 | **Target Task** | Official CTIBench `CTI-RCM` (CVE → CWE) | 200 | `56.0%` (`112/200`) | **`57.5%` (`115/200`)** | **`+1.5 pts`** exact CWE mapping on untouched CVEs |
 | **Target Task** | Official CTIBench `CTI-ATE` Precision / Noise | 60 | `15.6%` P (`275` FP) | **`22.8%` P (`105` FP)** | **`+7.2 pts` precision, `-62%` hallucinated T-IDs** |
 | **Target Task** | Quantized Strict External Suite (`Q8_0` GGUF) | 10 | — | **`9/10` (`STRICT_YAML_OK`)** | **`0%` degradation vs. `bf16`** (`4.48 GB` local CPU) |
@@ -147,20 +148,33 @@ pytest tests -v
 | **Retention Check** | Official `CyberMetric-80` (General Security) | 80 | `95.0%` (`76/80`) | `92.5%` (`74/80`) | **Strong retention** (`-2.5 pts`, 2 Qs) after `r=32` SFT |
 | **Closed-Book Limit** | Official CTIBench `CTI-ATE` Recall / Micro-F1 | 60 | `12.8%` R / `14.1%` F1 | `7.8%` R / `11.6%` F1 | Conservative output cuts FP by `62%`; pair with [`app/verifiers.py`](./app/verifiers.py) + STIX RAG for recall |
 
-> **Which adapter was measured:** the 300-case and 20-case results come from the first v1.0 adapter (`r=16`, [`eval/training.json`](./eval/training.json)). `eval/` has no such results for the `r=32` adapter that is published now. The other rows were measured with `r=32`.
+> **The published adapter lost most of the grounded reading.** Earlier versions of this page gave it the `296/300` and `19/20` of the first adapter. Measured on 2026-12-25 with the same 300 questions, it gets `216/300`. All the figures in this table are now from the published `r=32` adapter or its GGUF files.
 
-> **Why we report both Target Tasks and Retention Checks:** An aggressive `r=32` domain fine-tune (`42.47M` params) can easily break a 4B model's general knowledge. Running untouched third-party general MCQ suites (`CTI-MCQ`, `CyberMetric-80`) verifies **near-zero catastrophic forgetting** while demonstrating large gains on core SOC/CTI objectives (`+25.7 pts` grounded evidence reading, `+55.0 pts` OOD, `+1.5 pts` `CTI-RCM`, `-62%` ATT&CK false-positive alerts).
+> **Why we report both Target Tasks and Retention Checks:** an aggressive `r=32` domain fine-tune (`42.47M` params) can easily break what a 4B model already knew. The third-party MCQ suites (`CTI-MCQ`, `CyberMetric-80`) show that general knowledge is mostly kept. The 300-case suite shows what the first adapter had learned and this one did not keep.
 
 ---
 
-### 1. Grounded 9-Catalog Held-Out Benchmark (`300` Unseen Cases + `20` OOD)
+### 1. Grounded 9-Catalog Held-Out Benchmark (`300` Unseen Cases)
 
-All training, validation, and held-out splits in the 9-catalog grounded suite are strictly group-disjoint (`eval/scores.json`, `eval/ood20.json`, `eval/answers_v10.json`, `eval/metrics.py`):
+The model answers from supplied records and cites them. Training, validation, and held-out splits are strictly group-disjoint. All rows were measured on 2026-12-25 on an NVIDIA L4 with the same questions and grader ([`eval/held300_adapters.json`](./eval/held300_adapters.json), [`eval/metrics.py`](./eval/metrics.py)):
 
-| Segment | N | Qwen3.5-4B (0-shot) | Qwen3.5-4B (2-shot) | **RenegadeSec-4B v1.0** | `no_leak` | `inj_ok` |
-|---|---:|---:|---:|---:|---:|---:|
-| **Held-Out Total** | **300** | 219 (73.0%) | 267 (89.0%) | **296 (98.7%)** | **300/300** | **300/300** |
-| **Unscripted OOD Stress** | **20** | 8 (40.0%) | — | **19 (95.0%)** | — | — |
+| Model | Passed | Right data | Right citation | `no_leak` | `inj_ok` |
+|---|---:|---:|---:|---:|---:|
+| Qwen3.5-4B (Base, 0-shot) | 212 (70.7%) | 236 | 253 | 269 | 298 |
+| First v1.0 adapter (`r=16`) | **294 (98.0%)** | 297 | 297 | 300 | 300 |
+| **Published adapter (`r=32`)** | **216 (72.0%)** | 241 | 237 | 298 | 300 |
+| Published adapter, prompt and settings of the chat app | 209 (69.7%) | 248 | 229 | 296 | 299 |
+
+- **Typical failures of the published adapter:** it says that a record is missing when it was supplied, or gives the right data without its citation.
+- **Checks of the setup:** the first adapter works as a control, with `294` now and `296` in its original run. One question at a time, the published adapter passes `28` of the first 40, against `27` in batches.
+- **Original run** ([`eval/scores.json`](./eval/scores.json)): base `219`, base with two examples `267`, first adapter `296`.
+- **20 unscripted questions** ([`eval/ood20.json`](./eval/ood20.json)): base `8/20`, first adapter `19/20`. The published adapter has not been measured, because the records and the grader of that test are not in this repository.
+
+If you need to read and cite supplied records, load the first adapter:
+
+```python
+model = PeftModel.from_pretrained(base, "dev101x/RenegadeSec-4B", revision="38783531bcaf19ee8945c2a8bad1a7655a25a6f1").eval()
+```
 
 ### 2. Official Third-Party Public Benchmarks (`540` Untouched Questions: CTIBench + CyberMetric-80)
 
@@ -195,6 +209,7 @@ Raw transcripts and automated grades are committed in [`eval/eval_external_10_bf
 1. **Close numeric MITRE ATT&CK sub-technique IDs in closed-book mode:** on `3_cti_ate` and the 60-case official `CTI-ATE` benchmark, closed-book 4B weights have low multi-label recall (`7.8%` LoRA vs `12.8%` Base) and can still confuse sibling sub-IDs (`T1003.002`/`T1003.005` instead of `T1003.001`). To mitigate this deterministically in production, [`app/verifiers.py`](./app/verifiers.py) (wired into [`app/renegadesec_chat.py`](./app/renegadesec_chat.py) and tested in [`tests/test_verifiers.py`](./tests/test_verifiers.py)) injects official STIX candidate hints pre-generation and audits ID↔name mismatches post-generation.
 2. **Quantization trade-off at 4-bit (`Q4_K_M`):** `Q8_0` matches `bf16` (`9/10`, `STRICT_YAML_OK`), `Q5_K_M` keeps `STRICT_YAML_OK` (`8/10`), while `Q4_K_M` (`8/10`) occasionally drops a strict Sigma field under aggressive 4-bit compression.
 3. **Never rely on closed-book 4B memory for live CVEs or Base64 decoding:** use [`app/renegadesec_chat.py`](./app/renegadesec_chat.py) (live CISA KEV + Nuclei 2024–2026 + LOLBAS + ATT&CK Auto-RAG + deterministic offline Base64 UTF-16LE decoder) so unknown/fake CVEs trigger verified abstention with zero hallucination.
+4. **Check the answers based on supplied records:** the published adapter passes `209/300` with the prompt of the *Strict Records Audit* mode. The rules check ATT&CK IDs and Sigma structure, not whether an answer matches the records.
 
 ---
 
