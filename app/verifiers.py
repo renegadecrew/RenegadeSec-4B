@@ -6,6 +6,7 @@ Deterministic Security Verifiers & Offline Tools for RenegadeSec-4B v1.0
 - Strict Sigma YAML validator (catches duplicate YAML keys that yaml.safe_load silently drops)
 - Safe offline PowerShell -EncodedCommand (UTF-16LE / UTF-8) decoder
 - Pre-retrieval ATT&CK indicator matcher for high-risk sub-technique families (e.g. T1003.001..008)
+- Record check: whether the requested ID has a record, and whether the answer matches its data
 """
 
 from __future__ import annotations
@@ -19,8 +20,11 @@ import re
 import urllib.request
 import yaml
 
+# Pinned: the file without a version changes with every release, and with it the verdicts
+ATTACK_VERSION = "20.2"
 ATTACK_STIX_URL = (
-    "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
+    "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/"
+    f"enterprise-attack-{ATTACK_VERSION}.json"
 )
 
 # Built-in offline fallback for core ATT&CK sub-techniques (enriched live from STIX when network/cache available)
@@ -353,12 +357,37 @@ def _discarded_text(detection: dict, query: str) -> list[str]:
         # Other modifiers, such as cased or base64, change what the value matches
         if base != "commandline" or not set(modifiers) <= {"contains", "all"} or ("all" in modifiers and len(values) > 1):
             continue
-        for value in map(str, values):
+        for value in (str(v) for v in values if not isinstance(v, (list, dict))):
             text = value.strip("*")
             anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
             if anywhere and text and text not in found and re.search(rf"(?<!\w){re.escape(text)}(?!\w)", query, re.I):
                 found.append(text)
     return found
+
+
+def _libraries_as_process(rule: dict) -> list[str]:
+    """
+    DLL names that a process rule expects in `Image`. A DLL runs inside another program, such as rundll32.exe, so that
+    part of the rule does not match. OriginalFileName is not included: PowerShell 7 has `pwsh.dll` there.
+    """
+    if not isinstance(rule["logsource"], dict) or rule["logsource"].get("category") != "process_creation":
+        return []
+    found = set()
+    pending = list(rule["detection"].values())
+    seen = set()
+    while pending:
+        node = pending.pop()
+        if id(node) in seen:  # a YAML alias can point to the list that contains it
+            continue
+        seen.add(id(node))
+        if isinstance(node, list):
+            pending += node
+        elif isinstance(node, dict):
+            for field, value in node.items():
+                if str(field) in ("Image", "Image|endswith"):
+                    values = value if isinstance(value, list) else [value]
+                    found |= {m[1] for v in values if isinstance(v, str) and (m := re.fullmatch(r"[*\\]*([^\\/*]+\.dll)", v, re.I))}
+    return sorted(found)
 
 
 def open_code_block(text: str) -> re.Match[str] | None:
@@ -392,10 +421,13 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
                 results.append((False, f"Sigma condition uses undefined selection(s): {', '.join(missing)}"))
             elif error := _condition_error(parsed["detection"]):
                 results.append((False, f"Sigma condition is malformed: {error}"))
-            elif discarded := _discarded_text(parsed["detection"], query):
-                results.append((True, f"filter discards command lines with: {', '.join(discarded)}"))
             else:
-                results.append((True, "STRICT_YAML_OK"))
+                notes = []
+                if discarded := _discarded_text(parsed["detection"], query):
+                    notes.append(f"filter discards command lines with: {', '.join(discarded)}")
+                if libraries := _libraries_as_process(parsed):
+                    notes.append(f"Image is the program that runs, not a library: look for {', '.join(libraries)} in CommandLine")
+                results.append((True, "; ".join(notes) or "STRICT_YAML_OK"))
         except Exception as e:
             results.append((False, str(e)))
     cut = open_code_block(text[checked:])
@@ -702,3 +734,134 @@ def stix_badge(answer: str, query: str, warnings: list[str], attack_map: dict[st
             unverified.append(f"{tid} is officially {name}")
     parts = [f"{kind}({'; '.join(found)})" for kind, found in (("CORRECTED", corrected), ("UNVERIFIED", unverified)) if found]
     return " | STIX check: " + (", ".join(parts) or "OK")
+
+
+# IDs of the catalogs used as records. NIST controls only in capitals: "to-10" is not one
+RECORD_ID = (
+    r"(?:CVE-\d{4}-\d{4,}|SIG-[A-Z0-9]{10}|LOL-[A-Z0-9._-]*[A-Z0-9]|RMM-[A-Z0-9]{10}|ART-T\d{4}(?:\.\d{3})?|"
+    r"ELK-[A-Z0-9]{10}|SNT-[A-Z0-9]{10}|T\d{4}(?:\.\d{3})?|M\d{4}|(?-i:[A-Z]{2}-\d+(?:\(\d+\))?))"
+)
+RECORD_ID_RE = re.compile(rf"(?<![\w.-]){RECORD_ID}(?!\w|\.\d)", re.I)  # T1059.0011 is not T1059
+RECORD_HEAD_RE = re.compile(rf"^[ \t]*(?:[-*][ \t]+)?\[({RECORD_ID}(?:/{RECORD_ID})*)\]", re.I)
+CITATION_RE = re.compile(rf"\[({RECORD_ID}(?:/{RECORD_ID})*)\]", re.I)
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Dates and numbers with decimals, such as a CVSS score or a version. Not the end of an ID such as T1003.001
+VALUE_RE = re.compile(r"(?<![\w.])(?:\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)+)(?![\w])")
+
+
+def requested_ids(text: str) -> list[str]:
+    return list(dict.fromkeys(m.upper() for m in RECORD_ID_RE.findall(text)))
+
+
+def _words(text: str) -> str:
+    return f" {' '.join(re.findall(r'[^\W_]+', text.lower()))} "
+
+
+def split_records(records: str) -> dict[str, str]:
+    """ID -> text of its record. A record starts at a line like `- [ID] name | key=value` and ends at the next one."""
+    out: dict[str, str] = {}
+    current: list[str] = []
+    for line in records.splitlines():
+        if head := RECORD_HEAD_RE.match(line):
+            current = head[1].upper().split("/")
+        for rid in current:
+            out[rid] = f"{out[rid]}\n{line}" if rid in out else line
+    return out
+
+
+def missing_records(question: str, records: str) -> list[str]:
+    """
+    IDs of the question when none of them appears in the records, so there is nothing for the model to answer from.
+    An ID mentioned inside another record is not missing: the question can be about that mention.
+    """
+    asked = requested_ids(question)
+    return asked if split_records(records) and not set(asked) & set(requested_ids(records)) else []
+
+
+def is_attack_id(rid: str) -> bool:
+    return bool(re.match(r"T\d", rid))
+
+
+def _fields(record: str) -> dict[str, str]:
+    """`key=value` fields of a record, except the ones with free text, which no answer repeats word for word."""
+    pairs = (part.partition("=") for part in re.split(r" \| |\n", record)[1:])
+    return {k.strip(): v.strip() for k, eq, v in pairs if re.fullmatch(r"\s*\w+\s*", k) and v.strip() and k.strip() not in ("action", "cmd", "query")}
+
+
+def check_records(answer: str, question: str, records: str) -> tuple[list[str], list[str], list[str]]:
+    """
+    Compares an answer with the supplied records. Returns the requested IDs that have a record, the problems
+    found, and the fields that several of them have and the answer gives only for some.
+    It compares IDs, dates, decimal numbers and field values. It does not understand sentences, so no problems does not mean "correct": "not Known" has the value `Known`.
+    """
+    known = split_records(records)
+    asked = [rid for rid in requested_ids(question) if rid in known]
+    problems = []
+    listed = requested_ids(records)
+    if absent := [rid for rid in requested_ids(question) if rid not in listed]:
+        problems.append(f"{', '.join(absent)} is not in the records")
+    # Records list ATT&CK techniques as data. Any other ID needs its own record: "Supersedes CVE-..." says nothing about that CVE
+    if mentioned := [rid for rid in requested_ids(question) if rid in listed and rid not in known and not is_attack_id(rid)]:
+        problems.append(f"{', '.join(mentioned)} is only mentioned in another record")
+    cited = [rid for m in CITATION_RE.findall(answer) for rid in m.upper().split("/")]
+    # "LOL-" also starts ordinary words such as LOL-Bins, so outside brackets it is not taken as an ID
+    named = [rid for rid in requested_ids(answer) if not rid.startswith("LOL-")]
+    if foreign := sorted({*cited, *named} - set(listed) - set(requested_ids(question))):
+        problems.append(f"names {', '.join(foreign)}, which is not in the records")
+    if values := sorted(set(VALUE_RE.findall(answer)) - set(VALUE_RE.findall(f"{records}\n{question}"))):
+        problems.append(f"gives {', '.join(values)}, which is not in the records")
+
+    said = _words(answer)
+    asked_words = _words(question)
+    wanted: dict[str, list[tuple[str, str]]] = {}
+    for rid in asked:
+        fields = _fields(known[rid])
+        name = RECORD_HEAD_RE.sub("", known[rid]).split(" | ")[0]
+        values = [name, *(v for value in fields.values() for v in value.split(", "))]
+        # An answer that says that the record is missing, or only that it is there, has none of its data
+        if not any((w := _words(v)).strip() and w in said for v in values):
+            problems.append(f"gives no data from {rid}")
+            continue
+        for key, value in fields.items():
+            if _words(key) in asked_words:
+                wanted.setdefault(key, []).append((rid, value))
+    partial = []
+    for key, found in wanted.items():
+        given = [rid for rid, value in found if any(_words(v) in said for v in value.split(", "))]
+        if not given:
+            problems.append("does not give " + " or ".join(f"{key}={value} of {rid}" for rid, value in found))
+        elif len(given) < len(found):
+            # Not a problem by itself: the question can want the field from only one of the records
+            partial.append(f"{key} only of {', '.join(given)}")
+    return asked, problems, partial
+
+
+def earliest_due(records: str, question: str = "") -> str:
+    """
+    The records with the earliest dueDate, when there are several to choose from. The model often gets this wrong.
+    If the question names records, only those count, and each one needs its date: without it, another could be the earliest.
+    """
+    known = split_records(records)
+    named = [rid for rid in requested_ids(question) if not is_attack_id(rid)]
+    due: dict[str, list[str]] = {}
+    for rid in named or known:
+        if DATE_RE.fullmatch(date := _fields(known.get(rid, "")).get("dueDate", "")):
+            due.setdefault(date, []).append(rid)
+        elif named:
+            return ""
+    return f"{min(due)} ({', '.join(due[min(due)])})" if len(due) > 1 else ""
+
+
+def records_badge(answer: str, question: str, records: str) -> str:
+    """Result of the record check as shown in the audit line of the chat. Empty when there are no records to compare."""
+    if not split_records(records):
+        return ""
+    asked, problems, partial = check_records(answer, question, records)
+    if problems:
+        badge = f" | Records: CHECK({'; '.join(problems)})"
+    elif not asked:
+        badge = " | Records: UNVERIFIED(the question names no record)"
+    else:
+        # Only that the words are there: "not Known" also has the value of ransomware=Known
+        badge = f" | Records: TERMS FOUND, MEANING NOT CHECKED({'; '.join([', '.join(asked), *partial])})"
+    return badge + (f" | Earliest dueDate: {due}" if (due := earliest_due(records, question)) else "")

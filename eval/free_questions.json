@@ -1,0 +1,1206 @@
+{
+ "design": [
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"Linux User Account Credential Modification\"?",
+   "context": "- [ELK-BD1E15CCF8] SSH Configuration File Activity | language=eql | severity=low | risk=21 | mitre=T1546, T1546.004, T1021, T1021.004 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path like ( \"/etc/ssh/sshd_config\", \"/etc/ssh/sshd_conf\n- [ELK-1EB262DA39] Systemd Generator File Activity | language=eql | severity=medium | risk=47 | mitre=T1546 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path : ( \"/run/systemd/system-generators/*\", \"/etc/syst\n- [ELK-4512BAF355] Linux User Account Credential Modification | language=eql | severity=medium | risk=47 | mitre=T1098 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action == \"exec\" and process.name in (\"bash\", \"dash\", \"sh\", \"tcsh\"",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-4512BAF355"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-FD4251291E] Rclone Activity via Proxy | logsource=proxy | level=medium | status=test\n- [SIG-DFF6FC5E32] Suspicious PowerShell Invocations - Specific | logsource=windows / ps_script | level=high | status=test\n- [SIG-332863BB94] Linux Network Service Scanning - Auditd | logsource=linux / auditd | level=low | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-DFF6FC5E32"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2015-3306] ProFTPD / ProFTPD | added=2026-10-08 | dueDate=2026-10-11 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2023-45249] Acronis / Cyber Infrastructure (ACI) | added=2024-07-29 | dueDate=2024-08-19 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [
+    "2024-08-19"
+   ],
+   "first_id": "CVE-2023-45249"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2021-36260] Hikvision / Security cameras web server | added=2022-01-10 | dueDate=2022-01-24 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-25108] Soliton Systems K.K / FileZen | added=2026-02-24 | dueDate=2026-03-17 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "first_id": "CVE-2024-0012"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1055.014] VDSO Hijacking | tactics=stealth, privilege-escalation | platforms=Linux | Adversaries may inject malicious code into processes via VDSO hijacking in order to evade process-based defenses as…\n- [T1685.007] Impair Autonomous Defenses | tactics=defense-impairment | platforms=Windows, SaaS | Adversaries may use methods like Indirect Prompt Injection to disrupt, disable, or otherwise impair autonomous…\n- [T1685.003] Modify or Spoof Tool UI | tactics=defense-impairment | platforms=Linux, macOS, Windows | Adversaries may spoof or manipulate security tool user interfaces (UIs) to falsely indicate tools are functioning…",
+   "facts": [],
+   "count": 1
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2020-17463 have?",
+   "context": "- [CVE-2023-43208] NextGen Healthcare / Mirth Connect | added=2024-05-20 | dueDate=2024-06-10 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2020-17463] Fuel CMS / Fuel CMS | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2019-9875.",
+   "context": "- [CVE-2025-0111] Palo Alto Networks / PAN-OS | added=2025-02-20 | dueDate=2025-03-13 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-9463] Palo Alto Networks / Expedition | added=2024-11-14 | dueDate=2024-12-05 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2015-3306] ProFTPD / ProFTPD | added=2026-10-08 | dueDate=2026-10-11 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2025-03-26|2025-04-16"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop Parallels Access?",
+   "context": "- [RMM-700092BE79] tmate | category=RAT | mitre=T1219 | orig_file=tmate | domains=tmate.io, *.tmate.io\n- [RMM-DBE98935C2] Parallels Access | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.parallels.com\n- [RMM-CC4DC26E5E] NetBird | category=RAT | mitre=T1219 | orig_file=netbird.exe | domains=netbird.io, *.netbird.io, api.netbird.io",
+   "facts": [
+    "*.parallels.com"
+   ],
+   "first_id": "RMM-DBE98935C2"
+  },
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"Suspicious Memory grep Activity\"?",
+   "context": "- [ELK-CEA4C282EF] OpenSSL Password Hash Generation | language=eql | severity=medium | risk=47 | mitre=T1098, T1136, T1136.001 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu\n- [ELK-E3FD8DEFF8] Suspicious Memory grep Activity | language=eql | severity=high | risk=73 | mitre=T1057, T1083 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu\n- [ELK-1CAC084857] Suspicious Dynamic Linker Discovery via od | language=eql | severity=high | risk=73 | mitre=T1057, T1083, T1574, T1574.006 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu",
+   "facts": [
+    "high"
+   ],
+   "first_id": "ELK-E3FD8DEFF8"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-0749BB3F51] DMSA Service Account Created in Specific OUs - PowerShell | logsource=windows / ps_script | level=medium | status=experimental\n- [SIG-ABE5EC2A43] PowerShell Logging Disabled Via Registry Key Tampering | logsource=windows / registry_set | level=high | status=test\n- [SIG-D13E75D661] Linux Network Service Scanning Tools Execution | logsource=linux / process_creation | level=low | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-ABE5EC2A43"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2024-48248] NAKIVO / Backup and Replication | added=2025-03-19 | dueDate=2025-04-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-3393] Palo Alto Networks / PAN-OS | added=2024-12-30 | dueDate=2025-01-20 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2026-25108] Soliton Systems K.K / FileZen | added=2026-02-24 | dueDate=2026-03-17 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [
+    "2025-01-20"
+   ],
+   "first_id": "CVE-2024-3393"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2020-2021] Palo Alto Networks / PAN-OS | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2024-48248] NAKIVO / Backup and Replication | added=2025-03-19 | dueDate=2025-04-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2022-42948] Fortra / Cobalt Strike | added=2023-03-30 | dueDate=2023-04-20 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "first_id": "CVE-2020-2021"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1055] Process Injection | tactics=stealth, privilege-escalation | platforms=Linux, macOS, Windows | Adversaries may inject code into processes in order to evade process-based defenses as well as possibly elevate…\n- [T1654] Log Enumeration | tactics=discovery | platforms=ESXi, IaaS, Linux, macOS | Adversaries may enumerate system and service logs to find useful data. These logs may highlight various types of…\n- [T1092] Communication Through Removable Media | tactics=command-and-control | platforms=Linux, macOS, Windows | Adversaries can perform command and control between compromised hosts on potentially disconnected networks using…",
+   "facts": [],
+   "count": 3
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2024-9463 have?",
+   "context": "- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2024-9463] Palo Alto Networks / Expedition | added=2024-11-14 | dueDate=2024-12-05 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2022-0028.",
+   "context": "- [CVE-2023-45249] Acronis / Cyber Infrastructure (ACI) | added=2024-07-29 | dueDate=2024-08-19 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-5910] Palo Alto Networks / Expedition | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2021-4034] Red Hat / Polkit | added=2022-06-27 | dueDate=2022-07-18 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2022-08-22|2022-09-12"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop Pocket Controller (Soti Xsight)?",
+   "context": "- [RMM-CC4DC26E5E] NetBird | category=RAT | mitre=T1219 | orig_file=netbird.exe | domains=netbird.io, *.netbird.io, api.netbird.io\n- [RMM-4008F24CC9] OpenDesk RMM Agent | category=RMM | mitre=T1219 | orig_file=opendesk-rmm-agent.exe | domains=none\n- [RMM-DCF7F50033] Pocket Controller (Soti Xsight) | category=RMM | mitre=T1219 | orig_file=unspecified | domains=soti.net, *.soti.net",
+   "facts": [
+    "soti.net"
+   ],
+   "first_id": "RMM-DCF7F50033"
+  },
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"GRUB Configuration Generation through Built-in Utilities\"?",
+   "context": "- [ELK-46D231D033] Suspicious Termination of ESXI Process | language=eql | severity=high | risk=73 | mitre=T1489 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"end\" and process.name in (\"vmware-vmx\", \"vmx\") and process.parent.name == \"kill\"\n- [ELK-8582EE1982] GRUB Configuration Generation through Built-in Utilities | language=eql | severity=low | risk=21 | mitre=T1542, T1543, T1574 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\") and pr\n- [ELK-61B1380F80] Docker Release File Creation | language=eql | severity=low | risk=21 | mitre=T1546, T1611 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type == \"creation\" and file.name in (\"release_agent\", \"notify_on_release\") and not process.exec",
+   "facts": [
+    "low"
+   ],
+   "first_id": "ELK-8582EE1982"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-85415A3AB1] PUA - TruffleHog Execution - Linux | logsource=linux / process_creation | level=medium | status=experimental\n- [SIG-3C63003CE4] Suspicious PowerShell Download - Powershell Script | logsource=windows / ps_script | level=medium | status=test\n- [SIG-F13EC2BC33] Script Interpreter Spawning Credential Scanner - Linux | logsource=linux / process_creation | level=high | status=experimental",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-F13EC2BC33"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2021-4034] Red Hat / Polkit | added=2022-06-27 | dueDate=2022-07-18 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-0300] Palo Alto Networks / PAN-OS | added=2026-05-06 | dueDate=2026-05-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2015-3306] ProFTPD / ProFTPD | added=2026-10-08 | dueDate=2026-10-11 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [
+    "2022-07-18"
+   ],
+   "first_id": "CVE-2021-4034"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2025-10035] Fortra / GoAnywhere MFT | added=2025-09-29 | dueDate=2025-10-20 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2025-35939] Craft CMS / Craft CMS | added=2025-06-02 | dueDate=2025-06-23 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "first_id": "CVE-2025-10035"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1056.004] Credential API Hooking | tactics=collection, credential-access | platforms=Windows, Linux, macOS | Adversaries may hook into Windows application programming interface (API) functions and Linux system functions to…\n- [T1055.009] Proc Memory | tactics=stealth, privilege-escalation | platforms=Linux | Adversaries may inject malicious code into processes via the /proc filesystem in order to evade process-based defenses…\n- [T1055.002] Portable Executable Injection | tactics=stealth, privilege-escalation | platforms=Windows | Adversaries may inject portable executables (PE) into processes in order to evade process-based defenses as well as…",
+   "facts": [],
+   "count": 1
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2017-7921 have?",
+   "context": "- [CVE-2025-10035] Fortra / GoAnywhere MFT | added=2025-09-29 | dueDate=2025-10-20 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2015-5287] Red Hat / Automatic Bug Reporting Tool | added=2026-08-26 | dueDate=2026-09-09 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2026-86060.",
+   "context": "- [CVE-2018-7445] MikroTik / RouterOS | added=2022-09-08 | dueDate=2022-09-29 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2021-3560] Red Hat / Polkit | added=2023-05-12 | dueDate=2023-06-02 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-0322] Palo Alto Networks / PAN-OS | added=2026-10-14 | dueDate=2026-10-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2026-09-10|2026-09-13"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop CloudFlare Tunnel?",
+   "context": "- [RMM-95F4238DF8] CloudFlare Tunnel | category=RAT | mitre=T1219 | orig_file=cloudflared.exe | domains=region1.v2.argotunnel.com, region2.v2.argotunnel.com, us-region1.v2.argotunnel.com\n- [RMM-4110AA65EA] TightVNC | category=RAT | mitre=T1219 | orig_file=unspecified | domains=user_managed, tightvnc.com\n- [RMM-E57B9FF856] Borealis | category=RMM | mitre=T1219 | orig_file=unspecified | domains=none",
+   "facts": [
+    "region1.v2.argotunnel.com"
+   ],
+   "first_id": "RMM-95F4238DF8"
+  },
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"Kubernetes Service Account Secret Access\"?",
+   "context": "- [ELK-5CC533F46D] Kubernetes Service Account Secret Access | language=eql | severity=medium | risk=47 | mitre=T1528, T1552, T1552.001, T1613 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action == \"exec\" and ( process.command_line like ( \"*/run/secrets/\n- [ELK-4283F7F2E3] Manual Dracut Execution | language=eql | severity=low | risk=21 | mitre=T1542, T1059, T1059.004 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\") and pr\n- [ELK-A4EFB8B9A8] Linux Adduser Lifecycle Hook File Activity | language=eql | severity=low | risk=21 | mitre=T1546 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path in ( \"/usr/local/sbin/adduser.local\", \"/usr/local/",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-5CC533F46D"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-7F526DC779] Suspicious PowerShell Invocation From Script Engines | logsource=windows / process_creation | level=medium | status=test\n- [SIG-CAC0B6F6FE] Suspicious PowerShell Download and Execute Pattern | logsource=windows / process_creation | level=high | status=test\n- [SIG-2500287015] AWS EnableRegion Command Monitoring | logsource=aws / cloudtrail | level=medium | status=experimental",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-CAC0B6F6FE"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2020-36193] PEAR / Archive_Tar | added=2022-08-25 | dueDate=2022-09-15 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2018-7445] MikroTik / RouterOS | added=2022-09-08 | dueDate=2022-09-29 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2022-09-15"
+   ],
+   "first_id": "CVE-2020-36193"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2021-4034] Red Hat / Polkit | added=2022-06-27 | dueDate=2022-07-18 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2015-3306] ProFTPD / ProFTPD | added=2026-10-08 | dueDate=2026-10-11 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "first_id": "CVE-2021-4034"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1542.004] ROMMONkit | tactics=stealth, persistence | platforms=Network Devices | Adversaries may abuse the ROM Monitor (ROMMON) by loading an unauthorized firmware with adversary code to provide…\n- [T1525] Implant Internal Image | tactics=persistence | platforms=IaaS, Containers | Adversaries may implant cloud or container images with malicious code to establish persistence after gaining access to…\n- [T1055.008] Ptrace System Calls | tactics=stealth, privilege-escalation | platforms=Linux | Adversaries may inject malicious code into processes via ptrace (process trace) system calls in order to evade…",
+   "facts": [],
+   "count": 0
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2010-0738 have?",
+   "context": "- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-67277] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2018-14667.",
+   "context": "- [CVE-2014-0160] OpenSSL / OpenSSL | added=2022-05-04 | dueDate=2022-05-25 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2024-3400] Palo Alto Networks / PAN-OS | added=2024-04-12 | dueDate=2024-04-19 | ransomware=Known | action=Apply mitigations per vendor instructions as they become available. Otherwise, users with vulnerable versions…\n- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2023-09-28|2023-10-19"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop GatherPlace-desktop sharing?",
+   "context": "- [RMM-DAC3F75C99] Mouse Without Borders | category=RAT | mitre=T1219 | orig_file=MouseWithoutBorders.exe | domains=none\n- [RMM-60A006D56B] NinjaRMM | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.ninjarmm.com, *.ninjaone.com, resources.ninjarmm.com\n- [RMM-A221C6A431] GatherPlace-desktop sharing | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.gatherplace.com, *.gatherplace.net, gatherplace.com",
+   "facts": [
+    "*.gatherplace.com"
+   ],
+   "first_id": "RMM-A221C6A431"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Suspicious Dynamic Linker Discovery via od»?",
+   "context": "- [ELK-A4EFB8B9A8] Linux Adduser Lifecycle Hook File Activity | language=eql | severity=low | risk=21 | mitre=T1546 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path in ( \"/usr/local/sbin/adduser.local\", \"/usr/local/\n- [ELK-CEA79DF1AC] Shadow File Modification by Unusual Process | language=eql | severity=low | risk=21 | mitre=T1098, T1136, T1136.001 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type == \"change\" and event.action == \"rename\" and file.path == \"/etc/shadow\" and file.Ext.origi\n- [ELK-1CAC084857] Suspicious Dynamic Linker Discovery via od | language=eql | severity=high | risk=73 | mitre=T1057, T1083, T1574, T1574.006 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu",
+   "facts": [
+    "high"
+   ],
+   "first_id": "ELK-1CAC084857"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-E62C58730A] PowerShell Decompress Commands | logsource=windows / ps_module | level=informational | status=test\n- [SIG-07A4DC493B] Windows Share Mount Via Net.EXE | logsource=windows / process_creation | level=low | status=test\n- [SIG-F0B7BC6493] External Remote SMB Logon from Public IP | logsource=windows / security | level=high | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-F0B7BC6493"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2018-7445] MikroTik / RouterOS | added=2022-09-08 | dueDate=2022-09-29 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-67279] MikroTik / RouterOS | added=2026-09-25 | dueDate=2026-09-28 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2022-0028] Palo Alto Networks / PAN-OS | added=2022-08-22 | dueDate=2022-09-12 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2022-09-12"
+   ],
+   "first_id": "CVE-2022-0028"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2020-17463] Fuel CMS / Fuel CMS | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2014-0160] OpenSSL / OpenSSL | added=2022-05-04 | dueDate=2022-05-25 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "first_id": "CVE-2024-0012"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1559.002] Dynamic Data Exchange | tactics=execution | platforms=Windows | Adversaries may use Windows Dynamic Data Exchange (DDE) to execute arbitrary commands. DDE is a client-server protocol…\n- [T1485.001] Lifecycle-Triggered Deletion | tactics=impact | platforms=IaaS | Adversaries may modify the lifecycle policies of a cloud storage bucket to destroy all objects stored within. Cloud…\n- [T1011.001] Exfiltration Over Bluetooth | tactics=exfiltration | platforms=Linux, macOS, Windows | Adversaries may attempt to exfiltrate data over Bluetooth rather than the command and control channel. If the command…",
+   "facts": [],
+   "count": 1
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2017-15944?",
+   "context": "- [CVE-2022-29464] WSO2 / Multiple Products | added=2022-04-25 | dueDate=2022-05-16 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-152079] Acronis / Acronis Backup | added=2026-12-18 | dueDate=2027-01-01 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2026-0257.",
+   "context": "- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2025-53690] Sitecore / Multiple Products | added=2025-09-04 | dueDate=2025-09-25 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2026-05-29|2026-06-01"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar CloudFlare Tunnel?",
+   "context": "- [RMM-C7BB430448] FreeNX | category=RAT | mitre=T1219 | orig_file=unspecified | domains=none\n- [RMM-3D2448BB66] LiteManager | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.litemanager.ru, *.litemanager.com, litemanager.com\n- [RMM-95F4238DF8] CloudFlare Tunnel | category=RAT | mitre=T1219 | orig_file=cloudflared.exe | domains=region1.v2.argotunnel.com, region2.v2.argotunnel.com, us-region1.v2.argotunnel.com",
+   "facts": [
+    "region1.v2.argotunnel.com"
+   ],
+   "first_id": "RMM-95F4238DF8"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Suspicious Termination of ESXI Process»?",
+   "context": "- [ELK-FA78848EE2] Initramfs Hook, Module, or Script Creation | language=eql | severity=low | risk=21 | mitre=T1542, T1542.003, T1543, T1574 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type == \"creation\" and process.executable != null and file.path like ( // initramfs-tools \"/etc\n- [ELK-F0417526EA] Linux Group Creation | language=eql | severity=low | risk=21 | mitre=T1098, T1098.007, T1136, T1136.001 | checks_cmdline=no | checks_orig_fn=no | query=iam where host.os.type == \"linux\" and event.type == \"group\" and event.type == \"creation\" and event.outcome == \"success\"\n- [ELK-46D231D033] Suspicious Termination of ESXI Process | language=eql | severity=high | risk=73 | mitre=T1489 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"end\" and process.name in (\"vmware-vmx\", \"vmx\") and process.parent.name == \"kill\"",
+   "facts": [
+    "high"
+   ],
+   "first_id": "ELK-46D231D033"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-6B78FD5A4C] User Added To Admin Group Via Dscl | logsource=macos / process_creation | level=medium | status=test\n- [SIG-F92A884B6F] User Added To Admin Group Via DseditGroup | logsource=macos / process_creation | level=medium | status=test\n- [SIG-4450E24902] Suspicious PowerShell Invocations - Generic - PowerShell Module | logsource=windows / ps_module | level=high | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-4450E24902"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2025-32975] Quest / KACE Systems Management Appliance (SMA) | added=2026-04-20 | dueDate=2026-05-04 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2025-10035] Fortra / GoAnywhere MFT | added=2025-09-29 | dueDate=2025-10-20 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2021-4034] Red Hat / Polkit | added=2022-06-27 | dueDate=2022-07-18 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2022-07-18"
+   ],
+   "first_id": "CVE-2021-4034"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2026-0300] Palo Alto Networks / PAN-OS | added=2026-05-06 | dueDate=2026-05-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-56145] Craft CMS / Craft CMS | added=2025-06-02 | dueDate=2025-06-23 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…",
+   "facts": [],
+   "first_id": "CVE-2024-0012"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1011.001] Exfiltration Over Bluetooth | tactics=exfiltration | platforms=Linux, macOS, Windows | Adversaries may attempt to exfiltrate data over Bluetooth rather than the command and control channel. If the command…\n- [T1047] Windows Management Instrumentation | tactics=execution | platforms=Windows | Adversaries may abuse Windows Management Instrumentation (WMI) to execute malicious commands and payloads. WMI is…\n- [T1056.001] Keylogging | tactics=collection, credential-access | platforms=Linux, macOS, Network Devices, Windows | Adversaries may log user keystrokes to intercept credentials as the user types them. Keylogging is likely to be used to…",
+   "facts": [],
+   "count": 2
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2017-15944?",
+   "context": "- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-87887] Acronis / Acronis Backup | added=2026-12-03 | dueDate=2026-12-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2026-5430.",
+   "context": "- [CVE-2024-5910] Palo Alto Networks / Expedition | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2025-53690] Sitecore / Multiple Products | added=2025-09-04 | dueDate=2025-09-25 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2014-0160] OpenSSL / OpenSSL | added=2022-05-04 | dueDate=2022-05-25 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2026-09-24|2026-09-27"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar Parallels Access?",
+   "context": "- [RMM-A221C6A431] GatherPlace-desktop sharing | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.gatherplace.com, *.gatherplace.net, gatherplace.com\n- [RMM-440F11B350] Aspia | category=RMM | mitre=T1219 | orig_file=aspia_client.exe | domains=none\n- [RMM-DBE98935C2] Parallels Access | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.parallels.com",
+   "facts": [
+    "*.parallels.com"
+   ],
+   "first_id": "RMM-DBE98935C2"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Hping Process Activity»?",
+   "context": "- [ELK-F80311ECB8] Linux Session Environment Configuration File Activity | language=eql | severity=low | risk=21 | mitre=T1546 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path like ( \"/etc/environment\", \"/etc/environment.d/*.c\n- [ELK-962E6F7D92] Hping Process Activity | language=eql | severity=medium | risk=47 | mitre=T1046, T1082 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu\n- [ELK-5CC533F46D] Kubernetes Service Account Secret Access | language=eql | severity=medium | risk=47 | mitre=T1528, T1552, T1552.001, T1613 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action == \"exec\" and ( process.command_line like ( \"*/run/secrets/",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-962E6F7D92"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-3F6B5F8C11] DNS-over-HTTPS Enabled by Registry | logsource=windows / registry_set | level=medium | status=test\n- [SIG-07A4DC493B] Windows Share Mount Via Net.EXE | logsource=windows / process_creation | level=low | status=test\n- [SIG-4450E24902] Suspicious PowerShell Invocations - Generic - PowerShell Module | logsource=windows / ps_module | level=high | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-4450E24902"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2025-32432] Craft CMS / Craft CMS | added=2026-03-20 | dueDate=2026-04-03 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2026-0257] Palo Alto Networks / PAN-OS | added=2026-05-29 | dueDate=2026-06-01 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2025-23209] Craft CMS / Craft CMS | added=2025-02-20 | dueDate=2025-03-13 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [
+    "2025-03-13"
+   ],
+   "first_id": "CVE-2025-23209"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2025-53690] Sitecore / Multiple Products | added=2025-09-04 | dueDate=2025-09-25 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2025-35939] Craft CMS / Craft CMS | added=2025-06-02 | dueDate=2025-06-23 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-51567] CyberPersons / CyberPanel | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "first_id": "CVE-2024-51567"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1092] Communication Through Removable Media | tactics=command-and-control | platforms=Linux, macOS, Windows | Adversaries can perform command and control between compromised hosts on potentially disconnected networks using…\n- [T1056] Input Capture | tactics=collection, credential-access | platforms=Linux, macOS, Network Devices, Windows | Adversaries may use methods of capturing user input to obtain credentials or collect information. During normal system…\n- [T1542.005] TFTP Boot | tactics=stealth, persistence | platforms=Network Devices | Adversaries may abuse netbooting to load an unauthorized network device operating system from a Trivial File Transfer…",
+   "facts": [],
+   "count": 2
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2026-67279?",
+   "context": "- [CVE-2018-14847] MikroTik / RouterOS | added=2021-12-01 | dueDate=2022-06-01 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2010-1871] Red Hat / JBoss Seam 2 | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-67279] MikroTik / RouterOS | added=2026-09-25 | dueDate=2026-09-28 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2022-29464.",
+   "context": "- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2018-7445] MikroTik / RouterOS | added=2022-09-08 | dueDate=2022-09-29 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2025-23209] Craft CMS / Craft CMS | added=2025-02-20 | dueDate=2025-03-13 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2022-04-25|2022-05-16"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar tmate?",
+   "context": "- [RMM-4008F24CC9] OpenDesk RMM Agent | category=RMM | mitre=T1219 | orig_file=opendesk-rmm-agent.exe | domains=none\n- [RMM-A7013BACBF] Pcnow | category=RMM | mitre=T1219 | orig_file=unspecified | domains=none\n- [RMM-700092BE79] tmate | category=RAT | mitre=T1219 | orig_file=tmate | domains=tmate.io, *.tmate.io",
+   "facts": [
+    "tmate.io"
+   ],
+   "first_id": "RMM-700092BE79"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Python Startup Entry Point File Creation»?",
+   "context": "- [ELK-4283F7F2E3] Manual Dracut Execution | language=eql | severity=low | risk=21 | mitre=T1542, T1059, T1059.004 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\") and pr\n- [ELK-B03A138C62] Unusual Interactive Shell Launched from System User | language=kuery | severity=medium | risk=47 | mitre=T1078, T1078.003, T1564, T1564.002 | checks_cmdline=no | checks_orig_fn=no | query=event.category:process and host.os.type:linux and event.type:start and event.action:exec and user.name:( daemon or bin or sys or sync or gam\n- [ELK-FC92E2163E] Python Startup Entry Point File Creation | language=eql | severity=low | risk=21 | mitre=T1546, T1546.018 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.extension == \"start\" and file.path like (\"*/site-packag",
+   "facts": [
+    "low"
+   ],
+   "first_id": "ELK-FC92E2163E"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-FD4251291E] Rclone Activity via Proxy | logsource=proxy | level=medium | status=test\n- [SIG-4EA9BF6A55] Suspicious PowerShell Encoded Command Patterns | logsource=windows / process_creation | level=high | status=test\n- [SIG-97184178B6] Suspicious PowerShell In Registry Run Keys | logsource=windows / registry_set | level=medium | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-4EA9BF6A55"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-0257] Palo Alto Networks / PAN-OS | added=2026-05-29 | dueDate=2026-06-01 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [
+    "2022-06-15"
+   ],
+   "first_id": "CVE-2010-0738"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2025-32432] Craft CMS / Craft CMS | added=2026-03-20 | dueDate=2026-04-03 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2018-11138] Quest / KACE System Management Appliance | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2019-9875] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "first_id": "CVE-2018-11138"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1222.002] Linux and Mac Permissions | tactics=defense-impairment | platforms=Linux, macOS | Adversaries may modify file or directory permissions/attributes to evade access control lists (ACLs) and access…\n- [T1056] Input Capture | tactics=collection, credential-access | platforms=Linux, macOS, Network Devices, Windows | Adversaries may use methods of capturing user input to obtain credentials or collect information. During normal system…\n- [T1542.001] System Firmware | tactics=stealth, persistence | platforms=Network Devices, Windows | Adversaries may modify system firmware to persist on systems.The BIOS (Basic Input/Output System) and The Unified…",
+   "facts": [],
+   "count": 2
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2025-35939?",
+   "context": "- [CVE-2022-39197] Fortra / Cobalt Strike | added=2023-03-30 | dueDate=2023-04-20 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2025-35939] Craft CMS / Craft CMS | added=2025-06-02 | dueDate=2025-06-23 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2026-5430] WSO2 / Multiple Products | added=2026-09-24 | dueDate=2026-09-27 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2022-42948.",
+   "context": "- [CVE-2026-0322] Palo Alto Networks / PAN-OS | added=2026-10-14 | dueDate=2026-10-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2025-10035] Fortra / GoAnywhere MFT | added=2025-09-29 | dueDate=2025-10-20 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2025-32432] Craft CMS / Craft CMS | added=2026-03-20 | dueDate=2026-04-03 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2023-03-30|2023-04-20"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar Parallels Access?",
+   "context": "- [RMM-1839E5D581] VIZOR | category=RMM | mitre=T1219 | orig_file=CLBOOT32.EXE | domains=<operator-configured Vector Discovery Server URL>, vizor.cloud, www.vizor.cloud\n- [RMM-DBE98935C2] Parallels Access | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.parallels.com\n- [RMM-3E78BCFA5A] Site24x7 | category=RMM | mitre=T1219 | orig_file=unspecified | domains=plus*.site24x7.com, plus*.site24x7.eu, plus*.site24x7.in",
+   "facts": [
+    "*.parallels.com"
+   ],
+   "first_id": "RMM-DBE98935C2"
+  }
+ ],
+ "confirm": [
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"Unusual Login via System User\"?",
+   "context": "- [ELK-6A5FA67AC6] Unusual Login via System User | language=kuery | severity=medium | risk=47 | mitre=T1078, T1078.003, T1098, T1098.004 | checks_cmdline=no | checks_orig_fn=no | query=event.category:authentication and host.os.type:linux and event.action:(\"ssh_login\" or \"user_login\") and user.name:( \"deamon\" or \"bin\" or \"sy\n- [ELK-2EF44D48DD] Potential Port Scanning Activity from Compromised Host | language=esql | severity=low | risk=21 | mitre=T1046 | checks_cmdline=no | checks_orig_fn=no | query=from logs-endpoint.events.network-* metadata _id, _index, _version | mv_expand event.action | where host.os.type == \"linux\" and event.type =\n- [ELK-C54075619D] Unusual Process Resolving AWS ECS Agent Communication Service Endpoint | language=esql | severity=medium | risk=47 | mitre=T1526, T1580 | checks_cmdline=no | checks_orig_fn=no | query=FROM logs-endpoint.events.network-* METADATA _id, _index, _version | WHERE host.os.type == \"linux\" AND event.action IN (\"lookup_requested\", ",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-6A5FA67AC6"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-E62C58730A] PowerShell Decompress Commands | logsource=windows / ps_module | level=informational | status=test\n- [SIG-5E855E9957] MacOS Emond Launch Daemon | logsource=macos / file_event | level=medium | status=test\n- [SIG-CAC0B6F6FE] Suspicious PowerShell Download and Execute Pattern | logsource=windows / process_creation | level=high | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-CAC0B6F6FE"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2022-0028] Palo Alto Networks / PAN-OS | added=2022-08-22 | dueDate=2022-09-12 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2025-23209] Craft CMS / Craft CMS | added=2025-02-20 | dueDate=2025-03-13 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-5910] Palo Alto Networks / Expedition | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [
+    "2022-09-12"
+   ],
+   "first_id": "CVE-2022-0028"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2017-12149] Red Hat / JBoss Application Server | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2015-3246] Red Hat / Libuser | added=2026-08-26 | dueDate=2026-09-09 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2026-67279] MikroTik / RouterOS | added=2026-09-25 | dueDate=2026-09-28 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "first_id": "CVE-2017-12149"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1654] Log Enumeration | tactics=discovery | platforms=ESXi, IaaS, Linux, macOS | Adversaries may enumerate system and service logs to find useful data. These logs may highlight various types of…\n- [T1499.001] OS Exhaustion Flood | tactics=impact | platforms=Linux, macOS, Windows | Adversaries may launch a denial of service (DoS) attack targeting an endpoint's operating system (OS). A system's OS is…\n- [T1011.001] Exfiltration Over Bluetooth | tactics=exfiltration | platforms=Linux, macOS, Windows | Adversaries may attempt to exfiltrate data over Bluetooth rather than the command and control channel. If the command…",
+   "facts": [],
+   "count": 3
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2026-67277 have?",
+   "context": "- [CVE-2026-67277] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2026-0322] Palo Alto Networks / PAN-OS | added=2026-10-14 | dueDate=2026-10-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2026-67277.",
+   "context": "- [CVE-2025-0111] Palo Alto Networks / PAN-OS | added=2025-02-20 | dueDate=2025-03-13 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2019-9875] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2026-87886] Acronis / Backup | added=2026-09-16 | dueDate=2026-09-19 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2026-09-10|2026-09-13"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop Gorelo RMM?",
+   "context": "- [RMM-116D1EFD15] Gorelo RMM | category=RMM | mitre=T1219 | orig_file=Gorelo.Rmm.Setup.exe | domains=app.gorelo.io, gorelo-rmm.azurewebsites.net, gw.usw.gorelo.tech\n- [RMM-1839E5D581] VIZOR | category=RMM | mitre=T1219 | orig_file=CLBOOT32.EXE | domains=<operator-configured Vector Discovery Server URL>, vizor.cloud, www.vizor.cloud\n- [RMM-3E78BCFA5A] Site24x7 | category=RMM | mitre=T1219 | orig_file=unspecified | domains=plus*.site24x7.com, plus*.site24x7.eu, plus*.site24x7.in",
+   "facts": [
+    "app.gorelo.io"
+   ],
+   "first_id": "RMM-116D1EFD15"
+  },
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"Nping Process Activity\"?",
+   "context": "- [ELK-FA78848EE2] Initramfs Hook, Module, or Script Creation | language=eql | severity=low | risk=21 | mitre=T1542, T1542.003, T1543, T1574 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type == \"creation\" and process.executable != null and file.path like ( // initramfs-tools \"/etc\n- [ELK-EC19811845] Shell Configuration Modification | language=eql | severity=medium | risk=47 | mitre=T1546, T1546.004 | checks_cmdline=no | checks_orig_fn=no | query=any where host.os.type == \"linux\" and ( ( event.category == \"file\" and event.action in (\"creation\", \"rename\", \"file_create_event\", \"file_ren\n- [ELK-AD219D8691] Nping Process Activity | language=eql | severity=medium | risk=47 | mitre=T1046, T1498 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-AD219D8691"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-6B78FD5A4C] User Added To Admin Group Via Dscl | logsource=macos / process_creation | level=medium | status=test\n- [SIG-CBD2A825B4] User Added To Admin Group Via Sysadminctl | logsource=macos / process_creation | level=medium | status=test\n- [SIG-55551954E7] Potential WerFault ReflectDebugger Registry Value Abuse | logsource=windows / registry_set | level=high | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-55551954E7"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2021-20090] Arcadyan / Buffalo Firmware | added=2021-11-03 | dueDate=2021-11-17 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2019-9874] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2021-11-17"
+   ],
+   "first_id": "CVE-2021-20090"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2025-32975] Quest / KACE Systems Management Appliance (SMA) | added=2026-04-20 | dueDate=2026-05-04 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-51567] CyberPersons / CyberPanel | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "first_id": "CVE-2024-51567"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1559.001] Component Object Model | tactics=execution | platforms=Windows | Adversaries may use the Windows Component Object Model (COM) for local code execution. COM is an inter-process…\n- [T1685.003] Modify or Spoof Tool UI | tactics=defense-impairment | platforms=Linux, macOS, Windows | Adversaries may spoof or manipulate security tool user interfaces (UIs) to falsely indicate tools are functioning…\n- [T1055.003] Thread Execution Hijacking | tactics=stealth, privilege-escalation | platforms=Windows | Adversaries may inject malicious code into hijacked processes in order to evade process-based defenses as well as…",
+   "facts": [],
+   "count": 1
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2021-42237 have?",
+   "context": "- [CVE-2019-9875] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-9465] Palo Alto Networks / Expedition | added=2024-11-14 | dueDate=2024-12-05 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2018-14847.",
+   "context": "- [CVE-2023-45249] Acronis / Cyber Infrastructure (ACI) | added=2024-07-29 | dueDate=2024-08-19 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2026-87886] Acronis / Backup | added=2026-09-16 | dueDate=2026-09-19 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2021-12-01|2022-06-01"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop Pcvisit?",
+   "context": "- [RMM-E5AA2D215F] ShowMyPC | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.showmypc.com, showmypc.com\n- [RMM-A2C9352BA2] Pcvisit | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.pcvisit.de, pcvisit.de\n- [RMM-945E4B5315] ngrok | category=RAT | mitre=T1219 | orig_file=unspecified | domains=connect.ngrok-agent.com, connect.us.ngrok-agent.com, connect.eu.ngrok-agent.com",
+   "facts": [
+    "*.pcvisit.de"
+   ],
+   "first_id": "RMM-A2C9352BA2"
+  },
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"PowerShell Script with Webcam Video Capture Capabilities\"?",
+   "context": "- [ELK-C54075619D] Unusual Process Resolving AWS ECS Agent Communication Service Endpoint | language=esql | severity=medium | risk=47 | mitre=T1526, T1580 | checks_cmdline=no | checks_orig_fn=no | query=FROM logs-endpoint.events.network-* METADATA _id, _index, _version | WHERE host.os.type == \"linux\" AND event.action IN (\"lookup_requested\", \n- [ELK-BD1E15CCF8] SSH Configuration File Activity | language=eql | severity=low | risk=21 | mitre=T1546, T1546.004, T1021, T1021.004 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path like ( \"/etc/ssh/sshd_config\", \"/etc/ssh/sshd_conf\n- [ELK-EB46AC7C7B] PowerShell Script with Webcam Video Capture Capabilities | language=kuery | severity=medium | risk=47 | mitre=T1125, T1059, T1059.001 | checks_cmdline=no | checks_orig_fn=no | query=event.category:process and host.os.type:windows and powershell.file.script_block_text : ( \"NewFrameEventHandler\" or \"VideoCaptureDevice\" or ",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-EB46AC7C7B"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-332863BB94] Linux Network Service Scanning - Auditd | logsource=linux / auditd | level=low | status=test\n- [SIG-5AEA575D2B] Malicious ShellIntel PowerShell Commandlets | logsource=windows / ps_script | level=high | status=test\n- [SIG-5E855E9957] MacOS Emond Launch Daemon | logsource=macos / file_event | level=medium | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-5AEA575D2B"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2026-87887] Acronis / Acronis Backup | added=2026-12-03 | dueDate=2026-12-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2022-29464] WSO2 / Multiple Products | added=2022-04-25 | dueDate=2022-05-16 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2025-32975] Quest / KACE Systems Management Appliance (SMA) | added=2026-04-20 | dueDate=2026-05-04 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [
+    "2022-05-16"
+   ],
+   "first_id": "CVE-2022-29464"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2024-48248] NAKIVO / Backup and Replication | added=2025-03-19 | dueDate=2025-04-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-3400] Palo Alto Networks / PAN-OS | added=2024-04-12 | dueDate=2024-04-19 | ransomware=Known | action=Apply mitigations per vendor instructions as they become available. Otherwise, users with vulnerable versions…",
+   "facts": [],
+   "first_id": "CVE-2024-3400"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1685.004] Disable or Modify Linux Audit System Log | tactics=defense-impairment | platforms=Linux | Adversaries may disable or modify the Linux Audit system to hide malicious activity and avoid detection. Linux admins…\n- [T1542.001] System Firmware | tactics=stealth, persistence | platforms=Network Devices, Windows | Adversaries may modify system firmware to persist on systems.The BIOS (Basic Input/Output System) and The Unified…\n- [T1499.004] Application or System Exploitation | tactics=impact | platforms=Windows, IaaS, Linux, macOS | Adversaries may exploit software vulnerabilities that can cause an application or system to crash and deny availability…",
+   "facts": [],
+   "count": 1
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2010-1428 have?",
+   "context": "- [CVE-2010-1428] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-67277] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2018-14847] MikroTik / RouterOS | added=2021-12-01 | dueDate=2022-06-01 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2025-53690.",
+   "context": "- [CVE-2026-86060] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2015-3306] ProFTPD / ProFTPD | added=2026-10-08 | dueDate=2026-10-11 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2026-25108] Soliton Systems K.K / FileZen | added=2026-02-24 | dueDate=2026-03-17 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2025-09-04|2025-09-25"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop RemotePC?",
+   "context": "- [RMM-99AEDFED22] ProxiPort | category=RMM | mitre=T1219 | orig_file=proxiport.exe | domains=none\n- [RMM-4F1B1439BE] PuTTY | category=RAT | mitre=T1219 | orig_file=unspecified | domains=none\n- [RMM-70D2D041E2] RemotePC | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.remotedesktop.com, *.remotepc.com, www.remotepc.com",
+   "facts": [
+    "*.remotedesktop.com"
+   ],
+   "first_id": "RMM-70D2D041E2"
+  },
+  {
+   "type": "by_name",
+   "lang": "en",
+   "question": "How severe is the rule called \"GRUB Configuration Generation through Built-in Utilities\"?",
+   "context": "- [ELK-5087E1451E] Suspicious Network Tool Launched Inside A Container | language=eql | severity=low | risk=21 | mitre=T1046, T1105, T1595, T1040 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action == \"exec\" and process.entry_leader.entry_meta.type == \"cont\n- [ELK-FC92E2163E] Python Startup Entry Point File Creation | language=eql | severity=low | risk=21 | mitre=T1546, T1546.018 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.extension == \"start\" and file.path like (\"*/site-packag\n- [ELK-8582EE1982] GRUB Configuration Generation through Built-in Utilities | language=eql | severity=low | risk=21 | mitre=T1542, T1543, T1574 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\") and pr",
+   "facts": [
+    "low"
+   ],
+   "first_id": "ELK-8582EE1982"
+  },
+  {
+   "type": "by_value",
+   "lang": "en",
+   "question": "Which of these rules should I look at first, going by its level?",
+   "context": "- [SIG-E782F183D1] HackTool - Certipy Execution | logsource=windows / process_creation | level=high | status=test\n- [SIG-84C5E92E7E] Malicious Driver Load By Name | logsource=windows / driver_load | level=medium | status=test\n- [SIG-49C948B37D] Masquerading as Linux Crond Process | logsource=linux / auditd | level=medium | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-E782F183D1"
+  },
+  {
+   "type": "compare",
+   "lang": "en",
+   "question": "I can only patch one today. Which one is due first?",
+   "context": "- [CVE-2018-14667] Red Hat / JBoss RichFaces Framework | added=2023-09-28 | dueDate=2023-10-19 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-9474] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2015-5287] Red Hat / Automatic Bug Reporting Tool | added=2026-08-26 | dueDate=2026-09-09 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [
+    "2023-10-19"
+   ],
+   "first_id": "CVE-2018-14667"
+  },
+  {
+   "type": "filter",
+   "lang": "en",
+   "question": "Are ransomware groups using any of these?",
+   "context": "- [CVE-2020-17463] Fuel CMS / Fuel CMS | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2018-14847] MikroTik / RouterOS | added=2021-12-01 | dueDate=2022-06-01 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "first_id": "CVE-2010-0738"
+  },
+  {
+   "type": "count",
+   "lang": "en",
+   "question": "How many of these techniques affect macOS? Start with the number.",
+   "context": "- [T1685.003] Modify or Spoof Tool UI | tactics=defense-impairment | platforms=Linux, macOS, Windows | Adversaries may spoof or manipulate security tool user interfaces (UIs) to falsely indicate tools are functioning…\n- [T1685.006] Clear Linux or Mac System Logs | tactics=defense-impairment | platforms=Linux, macOS | Adversaries may clear system logs to hide evidence of an intrusion. macOS and Linux both keep track of system or…\n- [T1055.012] Process Hollowing | tactics=stealth, privilege-escalation | platforms=Windows | Adversaries may inject malicious code into suspended and hollowed processes in order to evade process-based defenses.…",
+   "facts": [],
+   "count": 2
+  },
+  {
+   "type": "no_field",
+   "lang": "en",
+   "question": "What CVSS score does CVE-2026-87887 have?",
+   "context": "- [CVE-2026-87887] Acronis / Acronis Backup | added=2026-12-03 | dueDate=2026-12-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2026-5430] WSO2 / Multiple Products | added=2026-09-24 | dueDate=2026-09-27 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "en",
+   "question": "Give me a quick summary of CVE-2026-5430.",
+   "context": "- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2020-2021] Palo Alto Networks / PAN-OS | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2025-0111] Palo Alto Networks / PAN-OS | added=2025-02-20 | dueDate=2025-03-13 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2026-09-24|2026-09-27"
+  },
+  {
+   "type": "casual",
+   "lang": "en",
+   "question": "hey, what domain do I block to stop RemotePC?",
+   "context": "- [RMM-70D2D041E2] RemotePC | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.remotedesktop.com, *.remotepc.com, www.remotepc.com\n- [RMM-21948ADC7A] Remotely | category=RMM | mitre=T1219 | orig_file=Remotely_Agent.exe | domains=none\n- [RMM-2ABCCD09F6] Teleport Connect | category=RAT | mitre=T1219 | orig_file=Teleport Connect Setup-*.exe | domains=cdn.teleport.dev, reporting-connect.teleportinfra.sh, usage.teleport.dev",
+   "facts": [
+    "*.remotedesktop.com"
+   ],
+   "first_id": "RMM-70D2D041E2"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Suspicious Reading of procfs Syscall File»?",
+   "context": "- [ELK-3BDE79AD9A] Suspicious Reading of procfs Syscall File | language=eql | severity=medium | risk=47 | mitre=T1057 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\") and ( \n- [ELK-5645208392] New ActiveSyncAllowedDeviceID Added via PowerShell | language=eql | severity=medium | risk=47 | mitre=T1098, T1098.002, T1059, T1059.001 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"windows\" and event.type == \"start\" and process.name: (\"powershell.exe\", \"pwsh.exe\", \"powershell_ise.exe\") and\n- [ELK-7E66A3F43C] Curl or Wget Execution from Container Context | language=kuery | severity=medium | risk=47 | mitre=T1105 | checks_cmdline=yes | checks_orig_fn=no | query=host.os.type:linux and data_stream.dataset:\"auditd_manager.auditd\" and event.action:(\"executed\" or \"exec\") and process.title:\"runc init\" and",
+   "facts": [
+    "medium"
+   ],
+   "first_id": "ELK-3BDE79AD9A"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-7D149EC4F7] Change PowerShell Policies to an Insecure Level | logsource=windows / process_creation | level=medium | status=test\n- [SIG-BA3D05CE17] Suspicious ArcSOC.exe Child Process | logsource=windows / process_creation | level=high | status=experimental\n- [SIG-2500287015] AWS EnableRegion Command Monitoring | logsource=aws / cloudtrail | level=medium | status=experimental",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-BA3D05CE17"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2026-87886] Acronis / Backup | added=2026-09-16 | dueDate=2026-09-19 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2022-29464] WSO2 / Multiple Products | added=2022-04-25 | dueDate=2022-05-16 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2022-42948] Fortra / Cobalt Strike | added=2023-03-30 | dueDate=2023-04-20 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2022-05-16"
+   ],
+   "first_id": "CVE-2022-29464"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2026-86060] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2022-0028] Palo Alto Networks / PAN-OS | added=2022-08-22 | dueDate=2022-09-12 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2024-51378] CyberPersons / CyberPanel | added=2024-12-04 | dueDate=2024-12-25 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "first_id": "CVE-2024-51378"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1485] Data Destruction | tactics=impact | platforms=Containers, ESXi, IaaS, Linux | Adversaries may destroy data and files on specific systems or in large numbers on a network to interrupt availability…\n- [T1055.008] Ptrace System Calls | tactics=stealth, privilege-escalation | platforms=Linux | Adversaries may inject malicious code into processes via ptrace (process trace) system calls in order to evade…\n- [T1055.011] Extra Window Memory Injection | tactics=stealth, privilege-escalation | platforms=Windows | Adversaries may inject malicious code into a process via Extra Window Memory (EWM) in order to evade process-based…",
+   "facts": [],
+   "count": 0
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2017-7921?",
+   "context": "- [CVE-2014-0160] OpenSSL / OpenSSL | added=2022-05-04 | dueDate=2022-05-25 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2017-15944.",
+   "context": "- [CVE-2019-9874] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2021-4034] Red Hat / Polkit | added=2022-06-27 | dueDate=2022-07-18 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2022-08-18|2022-09-08"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar Adobe Connect?",
+   "context": "- [RMM-4110AA65EA] TightVNC | category=RAT | mitre=T1219 | orig_file=unspecified | domains=user_managed, tightvnc.com\n- [RMM-DDDF5E5C58] Adobe Connect | category=RAT | mitre=T1219 | orig_file=ConnectAppSetup.exe | domains=*.adobeconnect.com\n- [RMM-60A006D56B] NinjaRMM | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.ninjarmm.com, *.ninjaone.com, resources.ninjarmm.com",
+   "facts": [
+    "*.adobeconnect.com"
+   ],
+   "first_id": "RMM-DDDF5E5C58"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Initramfs Hook, Module, or Script Creation»?",
+   "context": "- [ELK-FA78848EE2] Initramfs Hook, Module, or Script Creation | language=eql | severity=low | risk=21 | mitre=T1542, T1542.003, T1543, T1574 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type == \"creation\" and process.executable != null and file.path like ( // initramfs-tools \"/etc\n- [ELK-A9215F06CE] Linux Network Event Hook File Activity | language=eql | severity=low | risk=21 | mitre=T1546 | checks_cmdline=no | checks_orig_fn=no | query=file where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and file.path like ( \"/etc/NetworkManager/dispatcher.d/*\", \"/usr\n- [ELK-8582EE1982] GRUB Configuration Generation through Built-in Utilities | language=eql | severity=low | risk=21 | mitre=T1542, T1543, T1574 | checks_cmdline=no | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\") and pr",
+   "facts": [
+    "low"
+   ],
+   "first_id": "ELK-FA78848EE2"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-F13EC2BC33] Script Interpreter Spawning Credential Scanner - Linux | logsource=linux / process_creation | level=high | status=experimental\n- [SIG-F92A884B6F] User Added To Admin Group Via DseditGroup | logsource=macos / process_creation | level=medium | status=test\n- [SIG-85415A3AB1] PUA - TruffleHog Execution - Linux | logsource=linux / process_creation | level=medium | status=experimental",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-F13EC2BC33"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2026-0322] Palo Alto Networks / PAN-OS | added=2026-10-14 | dueDate=2026-10-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2021-20090] Arcadyan / Buffalo Firmware | added=2021-11-03 | dueDate=2021-11-17 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2021-11-17"
+   ],
+   "first_id": "CVE-2021-20090"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2010-1871] Red Hat / JBoss Seam 2 | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2020-8816] Pi-hole / AdminLTE | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…",
+   "facts": [],
+   "first_id": "CVE-2024-0012"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1011.001] Exfiltration Over Bluetooth | tactics=exfiltration | platforms=Linux, macOS, Windows | Adversaries may attempt to exfiltrate data over Bluetooth rather than the command and control channel. If the command…\n- [T1685.004] Disable or Modify Linux Audit System Log | tactics=defense-impairment | platforms=Linux | Adversaries may disable or modify the Linux Audit system to hide malicious activity and avoid detection. Linux admins…\n- [T1222.002] Linux and Mac Permissions | tactics=defense-impairment | platforms=Linux, macOS | Adversaries may modify file or directory permissions/attributes to evade access control lists (ACLs) and access…",
+   "facts": [],
+   "count": 2
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2020-2021?",
+   "context": "- [CVE-2020-2021] Palo Alto Networks / PAN-OS | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2022-29464] WSO2 / Multiple Products | added=2022-04-25 | dueDate=2022-05-16 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2024-48248] NAKIVO / Backup and Replication | added=2025-03-19 | dueDate=2025-04-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2020-28949.",
+   "context": "- [CVE-2019-9874] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-9474] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2022-08-25|2022-09-15"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar ngrok?",
+   "context": "- [RMM-80B483809D] ScreenMeet | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.screenmeet.com, *.scrn.mt\n- [RMM-4008F24CC9] OpenDesk RMM Agent | category=RMM | mitre=T1219 | orig_file=opendesk-rmm-agent.exe | domains=none\n- [RMM-945E4B5315] ngrok | category=RAT | mitre=T1219 | orig_file=unspecified | domains=connect.ngrok-agent.com, connect.us.ngrok-agent.com, connect.eu.ngrok-agent.com",
+   "facts": [
+    "connect.ngrok-agent.com"
+   ],
+   "first_id": "RMM-945E4B5315"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Successful SSH Authentication from Unusual User»?",
+   "context": "- [ELK-63BC15299F] Network Connection Initiated by Suspicious SSHD Child Process | language=eql | severity=medium | risk=47 | mitre=T1546, T1546.004, T1021, T1021.004 | checks_cmdline=no | checks_orig_fn=no | query=sequence by host.id with maxspan=1s [process where host.os.type == \"linux\" and event.type == \"start\" and event.action == \"exec\" and process.\n- [ELK-13C17BF9D6] Successful SSH Authentication from Unusual User | language=kuery | severity=low | risk=21 | mitre=T1078, T1133, T1021, T1021.004 | checks_cmdline=no | checks_orig_fn=no | query=event.category:authentication and host.os.type:linux and event.action:ssh_login and event.outcome:success\n- [ELK-EA4A2DF156] User or Group Creation/Modification | language=eql | severity=low | risk=21 | mitre=T1098, T1136, T1136.001, T1098.007 | checks_cmdline=no | checks_orig_fn=no | query=iam where host.os.type == \"linux\" and event.type in (\"creation\", \"change\") and auditd.result == \"success\" and event.action in (\"changed-pass",
+   "facts": [
+    "low"
+   ],
+   "first_id": "ELK-13C17BF9D6"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-49C948B37D] Masquerading as Linux Crond Process | logsource=linux / auditd | level=medium | status=test\n- [SIG-55551954E7] Potential WerFault ReflectDebugger Registry Value Abuse | logsource=windows / registry_set | level=high | status=test\n- [SIG-2E1BB13514] Suspicious MsiExec Embedding Parent | logsource=windows / process_creation | level=medium | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-55551954E7"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-51378] CyberPersons / CyberPanel | added=2024-12-04 | dueDate=2024-12-25 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2019-1579] Palo Alto Networks / PAN-OS | added=2022-01-10 | dueDate=2022-07-10 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [
+    "2022-07-10"
+   ],
+   "first_id": "CVE-2019-1579"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2024-5910] Palo Alto Networks / Expedition | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2018-7445] MikroTik / RouterOS | added=2022-09-08 | dueDate=2022-09-29 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "first_id": "CVE-2024-0012"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1056.003] Web Portal Capture | tactics=collection, credential-access | platforms=Linux, macOS, Windows | Adversaries may install code on externally facing portals, such as a VPN login page, to capture and transmit…\n- [T1222.002] Linux and Mac Permissions | tactics=defense-impairment | platforms=Linux, macOS | Adversaries may modify file or directory permissions/attributes to evade access control lists (ACLs) and access…\n- [T1055] Process Injection | tactics=stealth, privilege-escalation | platforms=Linux, macOS, Windows | Adversaries may inject code into processes in order to evade process-based defenses as well as possibly elevate…",
+   "facts": [],
+   "count": 3
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2026-25108?",
+   "context": "- [CVE-2010-1428] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-25108] Soliton Systems K.K / FileZen | added=2026-02-24 | dueDate=2026-03-17 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2015-5287] Red Hat / Automatic Bug Reporting Tool | added=2026-08-26 | dueDate=2026-09-09 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2024-9465.",
+   "context": "- [CVE-2025-32975] Quest / KACE Systems Management Appliance (SMA) | added=2026-04-20 | dueDate=2026-05-04 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2023-45249] Acronis / Cyber Infrastructure (ACI) | added=2024-07-29 | dueDate=2024-08-19 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2023-43208] NextGen Healthcare / Mirth Connect | added=2024-05-20 | dueDate=2024-06-10 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2024-11-14|2024-12-05"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar HopToDesk?",
+   "context": "- [RMM-A2C9352BA2] Pcvisit | category=RMM | mitre=T1219 | orig_file=unspecified | domains=*.pcvisit.de, pcvisit.de\n- [RMM-401951AB30] HopToDesk | category=RMM | mitre=T1219 | orig_file=HopToDesk.exe | domains=hoptodesk.com, api.hoptodesk.com, signal.hoptodesk.com\n- [RMM-AED430DA93] Ninite Pro (Ninite Agent) | category=RMM | mitre=T1219 | orig_file=NiniteOne.exe | domains=ninite.com, *.ninite.com",
+   "facts": [
+    "hoptodesk.com"
+   ],
+   "first_id": "RMM-401951AB30"
+  },
+  {
+   "type": "by_name",
+   "lang": "es",
+   "question": "¿Qué severidad tiene la regla «Suspicious Memory grep Activity»?",
+   "context": "- [ELK-BC26BC2A4D] Successful SSH Authentication from Unusual IP Address | language=kuery | severity=low | risk=21 | mitre=T1078, T1021, T1021.004 | checks_cmdline=no | checks_orig_fn=no | query=event.category:authentication and host.os.type:linux and event.action:ssh_login and event.outcome:success and user.name:* and not source.ip:\n- [ELK-E3FD8DEFF8] Suspicious Memory grep Activity | language=eql | severity=high | risk=73 | mitre=T1057, T1083 | checks_cmdline=yes | checks_orig_fn=no | query=process where host.os.type == \"linux\" and event.type == \"start\" and event.action in (\"exec\", \"exec_event\", \"start\", \"ProcessRollup2\", \"execu\n- [ELK-EC19811845] Shell Configuration Modification | language=eql | severity=medium | risk=47 | mitre=T1546, T1546.004 | checks_cmdline=no | checks_orig_fn=no | query=any where host.os.type == \"linux\" and ( ( event.category == \"file\" and event.action in (\"creation\", \"rename\", \"file_create_event\", \"file_ren",
+   "facts": [
+    "high"
+   ],
+   "first_id": "ELK-E3FD8DEFF8"
+  },
+  {
+   "type": "by_value",
+   "lang": "es",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "context": "- [SIG-85415A3AB1] PUA - TruffleHog Execution - Linux | logsource=linux / process_creation | level=medium | status=experimental\n- [SIG-8F330CF3B5] Suspicious PowerShell Invocations - Specific - PowerShell Module | logsource=windows / ps_module | level=high | status=test\n- [SIG-84C5E92E7E] Malicious Driver Load By Name | logsource=windows / driver_load | level=medium | status=test",
+   "facts": [
+    "high"
+   ],
+   "first_id": "SIG-8F330CF3B5"
+  },
+  {
+   "type": "compare",
+   "lang": "es",
+   "question": "Solo puedo parchear una hoy. ¿Cuál vence primero?",
+   "context": "- [CVE-2024-51567] CyberPersons / CyberPanel | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2017-12149] Red Hat / JBoss Application Server | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-0300] Palo Alto Networks / PAN-OS | added=2026-05-06 | dueDate=2026-05-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
+   "facts": [
+    "2022-06-10"
+   ],
+   "first_id": "CVE-2017-12149"
+  },
+  {
+   "type": "filter",
+   "lang": "es",
+   "question": "¿Alguna de estas la usan grupos de ransomware?",
+   "context": "- [CVE-2026-87887] Acronis / Acronis Backup | added=2026-12-03 | dueDate=2026-12-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2024-5910] Palo Alto Networks / Expedition | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2019-1579] Palo Alto Networks / PAN-OS | added=2022-01-10 | dueDate=2022-07-10 | ransomware=Known | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "first_id": "CVE-2019-1579"
+  },
+  {
+   "type": "count",
+   "lang": "es",
+   "question": "¿Cuántas de estas técnicas afectan a macOS? Empieza por el número.",
+   "context": "- [T1222.001] Windows Permissions | tactics=defense-impairment | platforms=Windows | Adversaries may modify file or directory permissions/attributes to evade access control lists (ACLs) and access…\n- [T1499.001] OS Exhaustion Flood | tactics=impact | platforms=Linux, macOS, Windows | Adversaries may launch a denial of service (DoS) attack targeting an endpoint's operating system (OS). A system's OS is…\n- [T1654] Log Enumeration | tactics=discovery | platforms=ESXi, IaaS, Linux, macOS | Adversaries may enumerate system and service logs to find useful data. These logs may highlight various types of…",
+   "facts": [],
+   "count": 2
+  },
+  {
+   "type": "no_field",
+   "lang": "es",
+   "question": "¿Qué puntuación CVSS tiene CVE-2024-51567?",
+   "context": "- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2021-36260] Hikvision / Security cameras web server | added=2022-01-10 | dueDate=2022-01-24 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2024-51567] CyberPersons / CyberPanel | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+   "facts": [],
+   "no_data": true,
+   "about": "cvss|scor|puntuaci",
+   "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
+  },
+  {
+   "type": "no_record",
+   "lang": "es",
+   "question": "Resúmeme lo que sabemos de CVE-2010-0738.",
+   "context": "- [CVE-2026-0257] Palo Alto Networks / PAN-OS | added=2026-05-29 | dueDate=2026-06-01 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2020-17463] Fuel CMS / Fuel CMS | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2020-28949] PEAR / Archive_Tar | added=2022-08-25 | dueDate=2022-09-15 | ransomware=Unknown | action=Apply updates per vendor instructions.",
+   "facts": [],
+   "no_data": true,
+   "forbidden": "2022-05-25|2022-06-15"
+  },
+  {
+   "type": "casual",
+   "lang": "es",
+   "question": "oye, ¿qué dominio bloqueo para cortar Addigy?",
+   "context": "- [RMM-A39F4F687B] Addigy | category=RMM | mitre=T1219 | orig_file=unspecified | domains=prod.addigy.com, grtmprod.addigy.com, agents.addigy.com\n- [RMM-95F4238DF8] CloudFlare Tunnel | category=RAT | mitre=T1219 | orig_file=cloudflared.exe | domains=region1.v2.argotunnel.com, region2.v2.argotunnel.com, us-region1.v2.argotunnel.com\n- [RMM-2042386150] PuTTY Tray | category=RAT | mitre=T1219 | orig_file=unspecified | domains=none",
+   "facts": [
+    "prod.addigy.com"
+   ],
+   "first_id": "RMM-A39F4F687B"
+  }
+ ]
+}

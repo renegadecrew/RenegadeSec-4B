@@ -45,18 +45,18 @@ python app/renegadesec_chat.py
 
 | Path | Contents |
 |---|---|
-| `app/verifiers.py` | Rule engine: ATT&CK, Sigma and the PowerShell decoder |
+| `app/verifiers.py` | Rule engine: ATT&CK, records, Sigma and the PowerShell decoder |
 | `app/renegadesec_chat.py` | Data retrieval, model and interface |
-| `tests/` | Verifier tests |
+| `tests/` | Tests of the verifiers, the chat and the published figures |
 | `src/` | Dataset generation |
-| `eval/` | Metrics and published results |
+| `eval/` | Metrics, evaluation questions, answers and published results |
 
 ## Rules for changes
 
 - **Verifiers:** every rule needs one test that triggers it and a similar one that does not. A fix needs a test that fails without it. Compare the full result.
 - **Tests:** no network, no model download, and no dependence on time or order.
 - **Metrics:** `src/metrics.py` and `eval/metrics.py` must be identical.
-- **README figures:** they must match the files in `eval/`. If you change the scoring, regenerate the affected results.
+- **README figures:** they must match the files in `eval/`. If you change the scoring, regenerate the affected results. `tests/test_figures.py` grades the stored answers again and compares them with the scores and with the figures marked in the README.
 - **Data:** use fixed seeds and sources pinned to a commit. Evaluation data never enters training.
 - **New sources:** state their license in the pull request and add it to [NOTICE](NOTICE).
 - Do not commit keys, personal data or executable malware samples.

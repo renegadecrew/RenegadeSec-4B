@@ -7,7 +7,14 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "app"))
 
 from verifiers import (
+    check_records,
+    earliest_due,
+    missing_records,
+    records_badge,
+    requested_ids,
+    split_records,
     BUILTIN_ATTACK,
+    load_attack_stix_map,
     safe_decode_ps_enc,
     sigma_badge,
     stix_badge,
@@ -541,3 +548,200 @@ def test_stix_badge_does_not_call_an_unlisted_id_corrected():
     assert stix_badge("T1110 \u2014 Brute Force", "", warns, BUILTIN_ATTACK) == (
         " | STIX check: UNVERIFIED(Unverified ATT&CK ID T1110 (offline fallback list))"
     )
+
+
+@pytest.mark.parametrize("category, field, value, noted", [
+    ("process_creation", "Image|endswith", "'\\comsvcs.dll'", True),  # written by the model: it never matches rundll32.exe
+    ("process_creation", "Image|endswith", "['\\rundll32.exe', '\\comsvcs.dll']", True),
+    ("process_creation", "OriginalFileName", "pwsh.dll", False),  # PowerShell 7
+    ("process_creation", "Image|endswith", "':\\Program Files\\MyQ\\Server\\pcltool.dll'", False),  # in a SigmaHQ rule
+    ("process_creation", "CommandLine|contains", "comsvcs.dll", False),
+    ("image_load", "ImageLoaded|endswith", "'\\comsvcs.dll'", False),
+    ("image_load", "Image|endswith", "'\\comsvcs.dll'", False),
+])
+def test_sigma_rule_that_expects_a_library_as_the_process(category, field, value, noted):
+    rule = f"```yaml\nlogsource:\n  category: {category}\ndetection:\n  selection:\n  - {field}: {value}\n  condition: selection\n```"
+    note = "Image is the program that runs, not a library: look for comsvcs.dll in CommandLine"
+    assert validate_sigma_yaml_blocks(rule) == [(True, note if noted else "STRICT_YAML_OK")]
+
+
+def test_sigma_rule_with_both_notes():
+    rule = (
+        "```yaml\nlogsource:\n  category: process_creation\ndetection:\n  selection:\n    Image|endswith: '\\comsvcs.dll'\n"
+        "  filter:\n    CommandLine|contains: comsvcs.dll\n  condition: selection and not filter\n```"
+    )
+    assert validate_sigma_yaml_blocks(rule, "Detect comsvcs.dll") == [(True, (
+        "filter discards command lines with: comsvcs.dll; "
+        "Image is the program that runs, not a library: look for comsvcs.dll in CommandLine"
+    ))]
+
+
+@pytest.mark.parametrize("detection", [
+    "  selection: &loop [*loop]\n  condition: selection",
+    "  a0: &a0 [x]\n" + "".join(f"  a{n}: &a{n} [{', '.join([f'*a{n - 1}'] * 9)}]\n" for n in range(1, 12)) + "  condition: a11",
+    "  a0: &a0 [x]\n" + "".join(f"  a{n}: &a{n} [{', '.join([f'*a{n - 1}'] * 9)}]\n" for n in range(1, 12))
+    + "  b:\n    Image: [*a11]\n  c:\n    CommandLine|contains: [*a11]\n  condition: b and not c",
+], ids=["loop", "nested", "nested values"])
+def test_sigma_rule_with_yaml_aliases_ends(detection):
+    rule = f"```yaml\nlogsource:\n  category: process_creation\ndetection:\n{detection}\n```"
+    assert validate_sigma_yaml_blocks(rule, "Detect it") == [(True, "STRICT_YAML_OK")]
+
+
+def test_attack_catalog_is_downloaded_from_its_fixed_version(monkeypatch):
+    asked = []
+
+    def urlopen(request, timeout):
+        asked.append(request if isinstance(request, str) else request.full_url)
+        raise OSError("offline")
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    assert load_attack_stix_map(pathlib.Path("no-such-folder/none.json")) == BUILTIN_ATTACK
+    assert len(asked) == 1 and asked[0].endswith("/enterprise-attack-20.2.json")
+
+
+RECORDS = """- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates.
+- [ELK-CEA79DF1AC] Shadow File Modification | language=eql | severity=low | mitre=T1098, T1136 | query=file where process
+- [LOL-DOTNET] Dotnet.exe | categories=Execute | mitre=T1218
+- [PE-15(1)] Automation Support | Detect the presence of water."""
+
+
+def test_records_are_split_by_their_heading():
+    text = "Intro\n- [CVE-2026-142748/CVE-2026-105519] NemesIIS\n  See [T1190].\n* [T1190] Exploit Public-Facing Application"
+    assert split_records(text) == {
+        "CVE-2026-142748": "- [CVE-2026-142748/CVE-2026-105519] NemesIIS\n  See [T1190].",
+        "CVE-2026-105519": "- [CVE-2026-142748/CVE-2026-105519] NemesIIS\n  See [T1190].",
+        "T1190": "* [T1190] Exploit Public-Facing Application",
+    }
+
+
+@pytest.mark.parametrize("question, records, missing", [
+    ("Summarize CVE-2020-0001 and T1005.", RECORDS, ["CVE-2020-0001", "T1005"]),
+    ("Summarize cve-2021-42237.", RECORDS, []),
+    ("Compare CVE-2021-42237 and CVE-2020-0001.", RECORDS, []),  # one of them is there: the model can answer
+    ("What is PE-15?", RECORDS, ["PE-15"]),  # an enhancement is not its parent control
+    ("What is PE-15(1)?", RECORDS, []),
+    ("Which rule covers T1136?", RECORDS, []),  # mentioned inside another record
+    ("Which one is urgent?", RECORDS, []),
+    ("Compare from-1 to-10", RECORDS, []),  # not a NIST control
+    ("Summarize CVE-2020-0001.", "An advisory without IDs.", []),
+])
+def test_missing_records(question, records, missing):
+    assert missing_records(question, records) == missing
+
+
+@pytest.mark.parametrize("question, answer, problems", [
+    ("Report dueDate and ransomware of CVE-2021-42237.", "Due 2022-04-15, ransomware Known.", []),
+    ("Report dueDate and ransomware of CVE-2021-42237.", "Due 2022-04-15.", ["does not give ransomware=Known of CVE-2021-42237"]),
+    ("Report the dueDate of CVE-2021-42237.", "Sitecore XP, due 2022-05-15.",
+     ["gives 2022-05-15, which is not in the records", "does not give dueDate=2022-04-15 of CVE-2021-42237"]),
+    # A score, a version or a date that the records do not have. The digits of an ID are not a number
+    ("What CVSS score does CVE-2021-42237 have?", "Sitecore XP has 9.8.", ["gives 9.8, which is not in the records"]),
+    ("Is CVE-2021-42237 fixed in 10.3?", "The Sitecore XP record does not name 10.3. See T1003.001.",
+     ["names T1003.001, which is not in the records"]),
+    # The answers of the model that this rule was written for
+    ("Report the severity of ELK-CEA79DF1AC.", "The exact record `ELK-CEA79DF1AC` is not present in the supplied Records.",
+     ["gives no data from ELK-CEA79DF1AC"]),
+    ("Report the severity of ELK-CEA79DF1AC.", "[ELK-CEA79DF1AC] is present in the supplied Records.", ["gives no data from ELK-CEA79DF1AC"]),
+    ("Report the severity of ELK-CEA79DF1AC.", "Severity low [SIG-DEADBEEF00].", ["names SIG-DEADBEEF00, which is not in the records"]),
+    # One digit too many, in a right refusal of the model
+    ("What CVSS score does CVE-2021-42237 have?", "The Sitecore XP record has no CVSS score for CVE-2021-422377.",
+     ["names CVE-2021-422377, which is not in the records"]),
+    ("Severity of ELK-CEA79DF1AC?", "Low. It is not about LOL-Bins.", []),
+    # Both records have the field, and the question wants it from one
+    ("MITRE ID of LOL-DOTNET and severity of ELK-CEA79DF1AC?", "Dotnet.exe is T1218 and the severity is low.", []),
+    ("MITRE ID of LOL-DOTNET and severity of ELK-CEA79DF1AC?", "Dotnet.exe, severity low.",
+     ["does not give mitre=T1218 of LOL-DOTNET or mitre=T1098, T1136 of ELK-CEA79DF1AC"]),
+    ("Explain the query language of ELK-CEA79DF1AC.", "It uses eql.", []),  # free text is not expected word for word
+    ("Compare CVE-2021-42237 and CVE-2020-0001.", "Sitecore XP was added first.", ["CVE-2020-0001 is not in the records"]),
+    ("Which one is urgent?", "The Sitecore one [CVE-2021-42237].", []),
+    ("Is the severity of ELK-CEA79DF1AC low?", "Yes, low.", []),  # a right answer can repeat the question
+])
+def test_check_records(question, answer, problems):
+    asked, found, _ = check_records(answer, question, RECORDS)
+    assert asked == [rid for rid in ("CVE-2021-42237", "LOL-DOTNET", "ELK-CEA79DF1AC") if rid in question]
+    assert found == problems
+
+
+def test_a_field_given_for_only_one_record_is_shown():
+    records = RECORDS + "\n- [CVE-2020-0001] Other | dueDate=2020-01-01"
+    question = "Report the dueDate of CVE-2021-42237 and CVE-2020-0001."
+    assert check_records("Sitecore XP: 2022-04-15. Other: 2020-01-01.", question, records) == (["CVE-2021-42237", "CVE-2020-0001"], [], [])
+    assert records_badge("Sitecore XP and Other: 2022-04-15.", question, records) == (
+        " | Records: TERMS FOUND, MEANING NOT CHECKED(CVE-2021-42237, CVE-2020-0001; dueDate only of CVE-2021-42237) | Earliest dueDate: 2020-01-01 (CVE-2020-0001)"
+    )
+
+
+def test_a_denied_value_is_not_shown_as_right():
+    # The rules do not understand sentences, so the badge only says that the words are in the answer
+    badge = records_badge("Sitecore XP: ransomware use is not Known.", "Is CVE-2021-42237 used by ransomware?", RECORDS)
+    assert badge == " | Records: TERMS FOUND, MEANING NOT CHECKED(CVE-2021-42237)"
+
+
+def test_text_after_the_fields_is_not_part_of_them():
+    record = "- [CVE-2021-42237] Sitecore / XP | ransomware=Known\nApply updates."
+    assert check_records("Known.", "Report ransomware of CVE-2021-42237.", record) == (["CVE-2021-42237"], [], [])
+
+
+def test_a_longer_id_is_not_the_one_of_the_record():
+    record = "- [T1059] Command and Scripting Interpreter"
+    badge = " | Records: UNVERIFIED(the question names no record)"
+    assert records_badge("Command and Scripting Interpreter.", "Summarize T1059.0011.", record) == badge
+    assert requested_ids("Summarize T1059. Then T1059.001.") == ["T1059", "T1059.001"]
+
+
+def test_earliest_due_date_needs_every_requested_record():
+    records = "- [CVE-2020-0001] A | dueDate=2021-11-17\n- [CVE-2020-0002] B | dueDate=2025-03-11"
+    question = "Which is due first: CVE-2020-0001, CVE-2020-0002 or CVE-2020-0003?"
+    assert records_badge("A and B.", question, records) == " | Records: CHECK(CVE-2020-0003 is not in the records)"
+
+
+def test_an_id_mentioned_in_another_record_has_no_record():
+    records = "- [CVE-2020-0002] B | dueDate=2025-03-11 | action=Supersedes CVE-2020-0001\n- [CVE-2020-0003] C | dueDate=2026-01-01"
+    question = "Which is due first, CVE-2020-0001 or CVE-2020-0002?"
+    assert records_badge("B is.", question, records) == " | Records: CHECK(CVE-2020-0001 is only mentioned in another record)"
+    # Records list techniques as data, so asking about that link is right
+    badge = " | Records: TERMS FOUND, MEANING NOT CHECKED(LOL-DOTNET)"
+    assert records_badge("Dotnet.exe is T1218.", "Is LOL-DOTNET mapped to T1218?", RECORDS) == badge
+
+
+@pytest.mark.parametrize("question, due", [
+    ("Which is due first, CVE-2020-0002 or CVE-2020-0003?", "2025-03-11 (CVE-2020-0002)"),
+    ("Which one is due first?", "2021-11-17 (CVE-2020-0001)"),
+    ("When is CVE-2020-0002 due?", ""),
+    ("Which is due first, CVE-2020-0002 or CVE-2020-0004?", ""),  # its date is not known
+])
+def test_earliest_due_date_is_among_the_requested_records(question, due):
+    records = "\n".join(f"- [CVE-2020-{n:04}] A | {rest}" for n, rest in enumerate(
+        ["dueDate=2021-11-17", "dueDate=2025-03-11", "dueDate=2026-01-01", "action=Patch"], 1))
+    assert earliest_due(records, question) == due
+
+
+@pytest.mark.parametrize("question, records, badge", [
+    ("Severity of ELK-CEA79DF1AC?", RECORDS, " | Records: TERMS FOUND, MEANING NOT CHECKED(ELK-CEA79DF1AC)"),
+    ("Ransomware of CVE-2021-42237?", RECORDS, " | Records: CHECK(gives no data from CVE-2021-42237)"),
+    ("Which one is low?", RECORDS, " | Records: UNVERIFIED(the question names no record)"),
+    ("Severity of ELK-CEA79DF1AC?", "", ""),
+])
+def test_records_badge(question, records, badge):
+    assert records_badge("Its severity is low.", question, records) == badge
+
+
+@pytest.mark.parametrize("dates, due", [
+    (["2025-03-11", "2021-11-17"], "2021-11-17 (CVE-2020-0002)"),
+    (["2021-11-17", "2021-11-17", "2025-03-11"], "2021-11-17 (CVE-2020-0001, CVE-2020-0002)"),
+    (["2021-11-17"], ""),
+    (["2021-11-17", "2021-11-17"], ""),  # nothing to choose
+    (["2021-11-17", "soon"], ""),
+])
+def test_earliest_due_date(dates, due):
+    records = "\n".join(f"- [CVE-2020-{n:04}] A / B | dueDate={date}" for n, date in enumerate(dates, 1))
+    assert records_badge("Patch it.", "Which one is first?", records) == (
+        " | Records: UNVERIFIED(the question names no record)" + (f" | Earliest dueDate: {due}" if due else "")
+    )
+
+
+def test_record_rules_are_fast_with_long_text():
+    text = "[" + "CVE-2021-42237/" * 20_000 + " LOL-" + "A." * 50_000 + " | a=" * 20_000
+    assert split_records(text) == {}
+    missing = "CVE-2021-42237, LOL-" + "A." * 49_999 + "A"
+    assert check_records(text, text, "- [SIG-DEADBEEF00] Other") == ([], [f"{missing} is not in the records"], [])

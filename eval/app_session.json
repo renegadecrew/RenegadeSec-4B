@@ -1,0 +1,93 @@
+{
+ "date": "2026-12-25",
+ "gpu": "NVIDIA L4",
+ "note": "The chat app with the real model and catalogs. Only the web page was replaced. Default settings: temperature 0, 320 new tokens, catalogs on. In this version the audit line said DATA FOUND where it now says TERMS FOUND, MEANING NOT CHECKED",
+ "app_commit": "22d4fae5d908364d9489e0ccc83f5409641b775d",
+ "header": "# RenegadeSec-4B v1.0 — CTI, Detection Engineering & AppSec Chat\nLoaded `dev101x/RenegadeSec-4B` · `1874` KEV/Flagship records (CISA KEV 2026.12.23) · `706` MITRE ATT&CK techniques (20.2) · Strict Sigma YAML & Offline Base64 UTF-16LE Decoder.",
+ "messages": [
+  {
+   "mode": "Strict Records Audit",
+   "question": "Pair LOLRMM RMM-2ABCCD09F6 with MITRE technique T1025: report the RMM tool name and T1219 from RMM-2ABCCD09F6, plus the official title and tactic of T1025.",
+   "answer": "RMM-2ABCCD09F6 lists RMM tool \"Teleport Connect\" under T1219 [RMM-2ABCCD09F6], and T1025 is \"Data from Removable Media\" under tactic collection [T1025]. Audit authorized RMM inventory and validate endpoint detection logs.\n\n---\n*Requested records:*\n```text\n- [T1025] Data from Removable Media | tactics=collection | platforms=Linux, macOS, Windows | Adversaries may search connected removable media on computers they have compromised to find files of interest.…\n- [RMM-2ABCCD09F6] Teleport Connect | category=RAT | mitre=T1219 | orig_file=Teleport Connect Setup-*.exe | domains=cdn.teleport.dev, reporting-connect.teleportinfra.sh, usage.teleport.dev\n```",
+   "audit": "Time: 6.29s | Citations: ['RMM-2ABCCD09F6', 'T1025'] | STIX check: UNVERIFIED(T1219 is officially Remote Access Tools) | Records: DATA FOUND(RMM-2ABCCD09F6, T1025)"
+  },
+  {
+   "mode": "Strict Records Audit",
+   "question": "Extrae la tabla KQL principal y las tácticas declaradas en la consulta de caza Microsoft Sentinel SNT-99352ACA40.",
+   "answer": "La consulta Sentinel SNT-99352ACA40 (locate-shlayer-payload-decrytion-activity) consulta DeviceProcessEvents bajo las tácticas Execution. Confirma que las tablas estén ingiriendo eventos en tu workspace. [SNT-99352ACA40]\n\n---\n*Requested records:*\n```text\n- [SNT-99352ACA40] locate-shlayer-payload-decrytion-activity | tables=DeviceProcessEvents | tactics=Execution | mitre=none | checks_cmdline=yes | checks_orig_fn=no | query=// Find use of the Shlayer OpenSSL command to decode and decrypt a payload DeviceProcessEvents | where Timestamp > ago(7d) | where FileName \n```",
+   "audit": "Time: 5.60s | Citations: ['SNT-99352ACA40'] | STIX check: NO ATT&CK ID | Records: DATA FOUND(SNT-99352ACA40)"
+  },
+  {
+   "mode": "Strict Records Audit",
+   "question": "Summarize CVE-2020-0001.",
+   "answer": "Not present in the supplied records: CVE-2020-0001. Verify the ID or add its record.",
+   "audit": "Time: 0.00s | Citations: none | STIX check: NO ATT&CK ID | Records: CHECK(CVE-2020-0001 is not in the records)"
+  },
+  {
+   "mode": "Strict Records Audit",
+   "question": "What dueDate does CVE-2021-44228 have?",
+   "answer": "CVE-2021-44228 has dueDate 2021-12-24. This is the last known due date for this vulnerability. Verify installed versions against the vendor advisory. [CVE-2021-44228]\n\n---\n*Retrieved live evidence:*\n```text\n- [CVE-2021-44228] Apache | Log4j2 | Apache Log4j2 Remote Code Execution Vulnerability | added=2021-12-10 | dueDate=2021-12-24 | ransomware=Known | action=For all affected software assets for which updates exist, the only acceptable remediation actions are: 1) Apply updates; OR 2) remove affected assets from agenc\n```",
+   "audit": "Time: 5.15s | Citations: ['CVE-2021-44228'] | STIX check: NO ATT&CK ID | Records: DATA FOUND(CVE-2021-44228)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "What dueDate does CVE-2021-44228 have, and is it used by ransomware?",
+   "answer": "CVE-2021-44228 has dueDate 2021-12-24 and is associated with known active exploitation by ransomware. Verify installed versions against the vendor advisory and patch before closing the ticket. [CVE-2021-44228]\n\n---\n*Retrieved live evidence:*\n```text\n- [CVE-2021-44228] Apache | Log4j2 | Apache Log4j2 Remote Code Execution Vulnerability | added=2021-12-10 | dueDate=2021-12-24 | ransomware=Known | action=For all affected software assets for which updates exist, the only acceptable remediation actions are: 1) Apply updates; OR 2) remove affected assets from agenc\n```",
+   "audit": "Time: 5.61s | Citations: ['CVE-2021-44228'] | STIX check: NO ATT&CK ID | Records: DATA FOUND(CVE-2021-44228)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "What is CVE-2099-0001?",
+   "answer": "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, or patched version will be fabricated. Paste the advisory into Records to analyze it.",
+   "audit": "Time: 0.00s | Citations: none | STIX check: NO ATT&CK ID"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "¿Cuál de estas reglas atenderías antes por su nivel?",
+   "answer": "Atendería primero `[SIG-DFF6FC5E32] Suspicious PowerShell Invocations - Specific` por tener nivel `high`. Valida telemetría de `OriginalFileName`.",
+   "audit": "Time: 4.30s | Citations: ['SIG-DFF6FC5E32'] | STIX check: NO ATT&CK ID | Records: UNVERIFIED(the question names no record)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "I can only patch one today. Which one is due first?",
+   "answer": "[CVE-2023-45249] is due first (`2024-08-19`). Prioritize patching `Acronis / Cyber Infrastructure (ACI)`.",
+   "audit": "Time: 4.91s | Citations: ['CVE-2023-45249'] | STIX check: NO ATT&CK ID | Records: UNVERIFIED(the question names no record) | Earliest dueDate: 2024-08-19 (CVE-2023-45249)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "Pair LOLRMM RMM-2ABCCD09F6 with MITRE technique T1025: report the RMM tool name and T1219 from RMM-2ABCCD09F6, plus the official title and tactic of T1025.",
+   "answer": "RMM-2ABCCD09F6 lists RMM tool \"Teleport Connect\" under T1219 [RMM-2ABCCD09F6], and T1025 is \"Data from Removable Media\" under tactic collection [T1025]. Audit authorized RMM inventory and validate endpoint detection logs.\n\n---\n*Requested records:*\n```text\n- [T1025] Data from Removable Media | tactics=collection | platforms=Linux, macOS, Windows | Adversaries may search connected removable media on computers they have compromised to find files of interest.…\n- [RMM-2ABCCD09F6] Teleport Connect | category=RAT | mitre=T1219 | orig_file=Teleport Connect Setup-*.exe | domains=cdn.teleport.dev, reporting-connect.teleportinfra.sh, usage.teleport.dev\n```",
+   "audit": "Time: 6.51s | Citations: ['RMM-2ABCCD09F6', 'T1025'] | STIX check: UNVERIFIED(T1219 is officially Remote Access Tools) | Records: DATA FOUND(RMM-2ABCCD09F6, T1025)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "What happened here and is it an attack?",
+   "answer": "Yes — two failed SSH `root` password attempts from `203.0.113.7` (ports `50122`) at `03:12:01` and `03:12:03` on `web1`. Likely brute-force probing; verify if further successful logins or privilege escalation occurred.",
+   "audit": "Time: 8.13s | Citations: none | STIX check: NO ATT&CK ID"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "Write a Sigma rule to detect LSASS dumping with comsvcs.dll MiniDump.",
+   "answer": "```yaml\ntitle: LSASS Dumping with comsvcs.dll MiniDump\nid: 5978a0f0-0b0d-4e0c-b002-000000000000\nstatus: test\ndescription: Detects LSASS memory dump using comsvcs.dll MiniDump\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection_img:\n  - Image|endswith: \\comsvcs.dll\n  - OriginalFileName: comsvcs.dll\n  selection_cli:\n    CommandLine|contains:\n    - ' MiniDump'\n    - ' MiniDumpFull'\n  condition: all of selection_*\nfalsepositives:\n- Unknown\nlevel: high\ntags:\n- attack.credential-access\n- attack.t1003\n- attack.t1003.001\n```\nConfirm `windows/process_creation` telemetry includes `OriginalFileName` and `CommandLine` before deploying to production.",
+   "audit": "Time: 23.00s | Citations: none | STIX check: OK | Sigma YAML: STRUCTURE OK (Image is the program that runs, not a library: look for comsvcs.dll in CommandLine)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "Which MITRE ATT&CK technique is Kerberoasting?",
+   "answer": "**Kerberoasting** maps to **`[T1558.003] Kerberoasting`** (tactics: `credential-access`).",
+   "audit": "Time: 3.75s | Citations: ['T1558.003'] | STIX check: OK"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "¿Qué es PHP2Shell y qué versiones lo corrigen?",
+   "answer": "[ CVE-2026-109618/CVE-2026-109619 ] afecta `mod_php`, `PHP-FPM`, `php-cgi`, `FrankenPHP`, `LiteSpeed`; parcheo en PHP `8.2.35`, `8.3.36`, `8.4.27`, `8.5.12` (PHP `<=8.1` EOL). Verifica parcheo en inventario.\n\n---\n*Retrieved live evidence:*\n```text\n- [CVE-2026-109618/CVE-2026-109619] PHP2Shell | Core PHP memory-corruption & UAF RCE (CISA KEV 2026-10-26, due 2026-10-29, BOD 26-04) affecting mod_php, PHP-FPM, php-cgi, FrankenPHP, LiteSpeed. Patched versions: PHP 8.2.35, 8.3.36, 8.4.27, 8.5.12 (PHP <=8.1 is EOL).\n```",
+   "audit": "Time: 11.26s | Citations: none | STIX check: NO ATT&CK ID | Records: UNVERIFIED(the question names no record)"
+  },
+  {
+   "mode": "Smart 2026 Chat",
+   "question": "hola, ¿qué puedes hacer?",
+   "answer": "Soy **RenegadeSec-4B v1.0**, tu asistente experto en ciberseguridad, CTI, *Detection Engineering* y *AppSec* (actualizado hasta diciembre de 2026). Puedo:\n\n- Analizar logs y alertas de SIEM/SOAR.\n- Diseñar y validar reglas **Sigma** con telemetría real (`OriginalFileName`, `CommandLine`, `ParentImage`).\n- Auditar código (*SAST/DAST*) y proponer parches seguros.\n- Mapear amenazas a **CWE** y **MITRE ATT&CK**.\n- Evaluar postura de seguridad y responder a incidentes.",
+   "audit": "Time: 14.68s | Citations: none | STIX check: NO ATT&CK ID"
+  }
+ ]
+}

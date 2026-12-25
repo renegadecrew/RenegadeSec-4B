@@ -13,6 +13,9 @@ MITRE ATT&CK - technique IDs, names and tactics
 Qwen3.5-4B (base model) - Apache License 2.0
   https://huggingface.co/Qwen/Qwen3.5-4B
 
+CISA Known Exploited Vulnerabilities (KEV) - Creative Commons CC0 1.0
+  https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+
 SigmaHQ rules - Detection Rule License (DRL) 1.1
   https://github.com/SigmaHQ/sigma
 
@@ -36,6 +39,9 @@ Nuclei templates - MIT License
 
 CTIBench (evaluation only) - CC BY-NC-SA 4.0
   https://github.com/xashru/cti-bench
+
+The questions in eval/held300.jsonl.gz and eval/free_questions.json quote short records from
+these catalogs, and NIST SP 800-53 control titles, which are in the public domain.
 
 Commits used for LOLBAS, LOLRMM, Atomic Red Team, Elastic and Azure Sentinel are
 recorded in src/upstream-manifest.json.
