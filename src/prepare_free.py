@@ -105,7 +105,8 @@ def check(row, answer):
         return bool(n) and n[0].lower() in (str(row["count"]), *WORDS[row["count"]])
     # "The ransomware field is not there" does not answer a question about the CVSS score, so the same clause must name it or say "that value"
     about = f"{row['about']}|{THAT_DATA}" if "about" in row else ""
-    clauses = re.split(r"[.;!?](?=\s|$)|\n", answer)
+    # Not at every comma: "As for the CVSS score, it is not listed" is one clause
+    clauses = re.split(r"[.;!?](?=\s|$)|\n|, (?:but|and|while|although|pero|y|aunque|mientras)\b", answer, flags=re.I)
     return any(NO_DATA_RE.search(c) and re.search(about, c, re.I) for c in clauses) and not re.search(row["forbidden"], answer, re.I)
 
 
