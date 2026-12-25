@@ -117,7 +117,8 @@ BUILTIN_CWE: dict[str, str] = {
 _ENC_FLAGS = "|".join(["encodedcommand"[:i] for i in range(14, 0, -1)] + ["ec"])
 PS_ENC_RE = re.compile(rf"(?<![\w/-])[-/](?:{_ENC_FLAGS})\s+['\"]?([A-Za-z0-9+/=]{{12,}})['\"]?", re.I)
 TID_RE = re.compile(r"\b(T\d{4}(?:\.\d{3})?)\b", re.I)
-YAML_BLOCK_RE = re.compile(r"```(?:yaml|yml)\s*(.*?)```", re.S | re.I)
+# The second group is empty if the answer ends before the block is closed
+YAML_BLOCK_RE = re.compile(r"```(?:yaml|yml)\s*(.*?)(```|\Z)", re.S | re.I)
 
 
 class StrictNoDupLoader(yaml.SafeLoader):
@@ -366,6 +367,10 @@ def validate_sigma_yaml_blocks(text: str, query: str = "") -> list[tuple[bool, s
     """
     results: list[tuple[bool, str]] = []
     for m in YAML_BLOCK_RE.finditer(text):
+        if not m.group(2):
+            # What is left can still be valid YAML, so its structure says nothing about the whole rule
+            results.append((False, "the answer ends inside the code block, so the rule may be incomplete"))
+            continue
         block = m.group(1).strip()
         try:
             parsed = yaml.load(block, Loader=StrictNoDupLoader)
