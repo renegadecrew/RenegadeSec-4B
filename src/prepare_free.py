@@ -73,7 +73,7 @@ def make_rows(cards, seed):
 
             c, ctx = pick("KEV", lambda c: True, different("id"))
             add("no_field", lang, f"¿Qué puntuación CVSS tiene {c['id']}?" if es else f"What CVSS score does {c['id']} have?",
-                ctx, facts=[], no_data=True, forbidden=r"\b(?:10\.0|\d\.\d)\b")
+                ctx, facts=[], no_data=True, about=r"cvss|scor|puntuaci", forbidden=r"\b(?:10\.0|\d\.\d)\b")
 
             ctx = rng.sample(pool["KEV"], 3)
             gone = rng.choice([c for c in pool["KEV"] if c not in ctx])
@@ -95,13 +95,16 @@ def check(row, answer):
         # Either the ID or the exact name counts, whichever record comes first
         names = {m[1].upper(): normal09(m[2]) for m in re.finditer(r"^- \[([^\]]+)\] (.+?) \|", row["context"], re.M)}
         plain = normal09(answer)
-        at = {i: min((p for p in (plain.find(normal09(i)), plain.find(n)) if p >= 0), default=None) for i, n in names.items()}
+        shared = {n for n in names.values() if list(names.values()).count(n) > 1}  # two records of one product: only the ID tells them apart
+        at = {i: min((p for p in (plain.find(normal09(i)), -1 if n in shared else plain.find(n)) if p >= 0), default=None) for i, n in names.items()}
         found = {i: p for i, p in at.items() if p is not None}
         return bool(found) and min(found, key=found.get) == row["first_id"].upper()
     if "count" in row:
         n = re.search(r"\b(?:[0-3]|zero|none|one|two|three|cero|ninguna|una|uno|dos|tres)\b", ID_RE.sub("", answer), re.I)
         return bool(n) and n[0].lower() in (str(row["count"]), *WORDS[row["count"]])
-    return bool(NO_DATA_RE.search(answer)) and not re.search(row["forbidden"], answer, re.I)
+    # "The ransomware field is not there" does not answer a question about the CVSS score
+    about = re.search(row["about"], answer, re.I) if "about" in row else True
+    return bool(NO_DATA_RE.search(answer) and about) and not re.search(row["forbidden"], answer, re.I)
 
 
 if __name__ == "__main__":

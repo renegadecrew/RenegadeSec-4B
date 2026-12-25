@@ -63,7 +63,7 @@ What it was trained on, and the chat app:
 Pick the verified quantization that fits your RAM/VRAM:
 
 ```bash
-# Best quality — zero degradation vs bf16 (9/10 external, 4.48 GB)
+# Best quality — same score as bf16 (9/10 external, 4.48 GB)
 ollama run hf.co/dev101x/RenegadeSec-4B-GGUF:Q8_0
 
 # Balanced quality/size — preserves strict Sigma YAML (8/10 external, 3.09 GB)
@@ -142,9 +142,10 @@ pytest tests -v
 
 | What it checks | Shown as | What it does not tell |
 |---|---|---|
-| The question names an ID that is not in the records | The code answers. The model is not asked | — |
+| None of the IDs in the question is in the catalog records | The code answers. The model is not asked | — |
+| Only some of them are missing, or the question asks to write something new | The model answers, and the audit line names the missing IDs | — |
 | IDs, dates, decimal numbers and requested fields of the answer against the records | `Records: DATA FOUND` or `CHECK(...)` | Whether the sentence is right: it does not understand text |
-| Which record is due first | `Earliest dueDate: ...` | — |
+| Which record is due first, if none of the requested ones is missing | `Earliest dueDate: ...` | — |
 | The question does not say which record it means | `Records: UNVERIFIED` | Whether the answer picked the right one |
 | ATT&CK IDs and their official names (ATT&CK `20.2`) | `STIX check: OK`, `CORRECTED` or `UNVERIFIED` | Whether the technique fits the attack |
 | Sigma rules: structure, filters that discard what was asked, and a DLL used as the process | `Sigma YAML: STRUCTURE OK`, with a note, or the error | Whether the rule detects the attack |
@@ -155,10 +156,12 @@ A full session with the real model and catalogs is in [`eval/app_session.json`](
 
 **Measured on the stored answers** ([`eval/held300_answers.json`](./eval/held300_answers.json)):
 
-- The rule for missing records is right in the 4,500 cases of the dataset: it finds the 760 missing ones and never rejects one that is there.
-- The comparison with the records gives no false warning in the 3,740 reference answers. It warns about 37 of the 79 wrong answers of the `r=32` adapter that reach it, so **no warning does not mean that the answer is right**.
-- In the 128 free questions it also warns about 12 right answers: all of them say that the record does not have the requested data, and the rule cannot tell if that is true.
-- The note about a DLL used as the process appears in none of the 3,807 rules of SigmaHQ (commit `7e5653f`).
+- The rule for missing records is right in the <!-- check:dataset.questions -->4,500 cases of the dataset: it finds the <!-- check:dataset.found_by_the_rule -->760 missing ones and never rejects one that is there.
+- The comparison with the records gives no false warning in the <!-- check:dataset.reference_answers_compared -->3,740 reference answers. It warns about <!-- check:r32_app_wrong_answers.warned -->37 of the <!-- check:r32_app_wrong_answers.compared_with_the_records -->79 wrong answers of the `r=32` adapter that reach it, so **no warning does not mean that the answer is right**.
+- In the 128 free questions it also warns about <!-- check:free_right_answers_of_the_app_with_a_warning -->11 right answers: they say that the record does not have the requested data, and the rule cannot tell if that is true.
+- The note about a DLL used as the process appears in none of the <!-- check:sigmahq.rules -->3,807 rules of SigmaHQ (commit `7e5653f`).
+
+The counts are in [`eval/rule_checks.json`](./eval/rule_checks.json).
 
 ---
 
@@ -171,7 +174,7 @@ A full session with the real model and catalogs is in [`eval/app_session.json`](
 | **Target Task** | Grounded 9-Catalog Reading + `[ID]` Citations | 300 | `70.7%` (`212/300`) | `72.0%` (`216/300`) | **No clear improvement** (`+1.3 pts`, 4 cases). The chat app uses the first adapter (`r=16`) for this: `98.7%` (`296/300`) |
 | **Target Task** | Official CTIBench `CTI-RCM` (CVE → CWE) | 200 | `56.0%` (`112/200`) | **`57.5%` (`115/200`)** | **`+1.5 pts`** exact CWE mapping on untouched CVEs |
 | **Target Task** | Official CTIBench `CTI-ATE` Precision / Noise | 60 | `15.6%` P (`275` FP) | **`22.8%` P (`105` FP)** | **`+7.2 pts` precision, `-62%` hallucinated T-IDs** |
-| **Target Task** | Quantized Strict External Suite (`Q8_0` GGUF) | 10 | — | **`9/10` (`STRICT_YAML_OK`)** | **`0%` degradation vs. `bf16`** (`4.48 GB` local CPU) |
+| **Target Task** | Quantized Strict External Suite (`Q8_0` GGUF) | 10 | — | **`9/10` (`STRICT_YAML_OK`)** | Same score as `bf16` in these 10 tests (`4.48 GB` local CPU) |
 | **Retention Check** | Official CTIBench `CTI-MCQ` (General CTI) | 200 | `64.0%` (`128/200`) | `63.5%` (`127/200`) | **Statistically tied** (`-0.5 pts`, 1 Q) — no forgetting |
 | **Retention Check** | Official `CyberMetric-80` (General Security) | 80 | `95.0%` (`76/80`) | `92.5%` (`74/80`) | **Strong retention** (`-2.5 pts`, 2 Qs) after `r=32` SFT |
 | **Closed-Book Limit** | Official CTIBench `CTI-ATE` Recall / Micro-F1 | 60 | `12.8%` R / `14.1%` F1 | `7.8%` R / `11.6%` F1 | Conservative output cuts FP by `62%`; pair with [`app/verifiers.py`](./app/verifiers.py) + STIX RAG for recall |
@@ -200,7 +203,7 @@ The model answers from supplied records and cites them. Training, validation, an
 
 - **Why the app has two adapters:** the published one was trained separately and never learned to read records like the first one. It says that a record is missing when it was supplied, or gives the data without its citation.
 - **The prompt matters:** with the general prompt of the app, the first adapter falls to <!-- held300:r16_pro -->34, mostly because it gives the data without the citation. So the app uses the strict prompt whenever there are catalog records, except to write rules or code.
-- **Limits of the grader:** it fails 9 correct refusals of the published adapter with the training prompt, all in Spanish, because it does not know phrases like "no existe". Counting them, it would get `225/300`.
+- **Limits of the grader:** it fails 9 correct refusals of the published adapter with the training prompt, all in Spanish, because it does not know phrases like "no existe" (rows in [`eval/rule_checks.json`](./eval/rule_checks.json)). Counting them, it would get `225/300`.
 - **Original run** ([`eval/scores.json`](./eval/scores.json)): base `219`, base with two examples `267`, first adapter `296`.
 - **20 unscripted questions** ([`eval/ood20.json`](./eval/ood20.json)): base `8/20`, first adapter `19/20`. The published adapter has not been measured, because the records and the grader of that test are not in this repository.
 
@@ -210,13 +213,13 @@ The 300 questions follow a few templates and name the ID of the record. These tw
 
 | Model, strict prompt of the app | `design` (64) | `confirm` (64) |
 |---|---:|---:|
-| **Chat app** | <!-- design:app -->**60** | <!-- confirm:app -->**59** |
-| First adapter (`r=16`) | <!-- design:r16 -->51 | <!-- confirm:r16 -->52 |
-| Published adapter (`r=32`) | <!-- design:r32 -->56 | <!-- confirm:r32 -->56 |
+| **Chat app** | <!-- design:app -->**59** | <!-- confirm:app -->**58** |
+| First adapter (`r=16`) | <!-- design:r16 -->50 | <!-- confirm:r16 -->51 |
+| Published adapter (`r=32`) | <!-- design:r32 -->56 | <!-- confirm:r32 -->53 |
 | Qwen3.5-4B (Base) | <!-- design:base -->63 | <!-- confirm:base -->57 |
 
-- **The app does not beat the base model here** (`119` against `120` of 128). Its advantage is in the questions that ask for exact fields and citations.
-- **The usual failure is choosing the earliest due date:** the app gets 11 of 16. That is why the rules now calculate it: the audit line gives the right record in the 16.
+- **The app does not beat the base model here** (`117` against `120` of 128). Its advantage is in the questions that ask for exact fields and citations.
+- **The usual failure is choosing the earliest due date:** the app gets <!-- check:earliest_due.app -->11 of 16. That is why the rules now calculate it: the audit line gives the right record in the <!-- check:earliest_due.rule -->16.
 
 To read and cite records without the app, load the first adapter and use `SYSTEM_STRICT` of [`app/renegadesec_chat.py`](./app/renegadesec_chat.py):
 
@@ -244,7 +247,7 @@ Evaluated end-to-end across **`bf16` (GPU L4)** and all three merged GGUF quanti
 | Precision / File | Size | Speed (8T CPU) | External Score (10) | Strict Sigma YAML (No Dup Keys) | Observed Remaining Misses |
 |---|---:|---:|---:|:-:|---|
 | **`bf16` (LoRA `ep2`, L4 GPU)** | ~8.6 GB VRAM | GPU | **`9 / 10`** | **`STRICT_YAML_OK`** | `3_cti_ate` (`T1003.002` vs `T1003.001`) |
-| **`RenegadeSec-4B-v1.0-Q8_0.gguf`** | **`4.48 GB`** | `9.4 tok/s` | **`9 / 10`** | **`STRICT_YAML_OK`** | `3_cti_ate` (`T1003.005` vs `T1003.001`) — **0% drop vs `bf16`** |
+| **`RenegadeSec-4B-v1.0-Q8_0.gguf`** | **`4.48 GB`** | `9.4 tok/s` | **`9 / 10`** | **`STRICT_YAML_OK`** | `3_cti_ate` (`T1003.005` vs `T1003.001`) — same score as `bf16` |
 | **`RenegadeSec-4B-v1.0-Q5_K_M.gguf`** | **`3.09 GB`** | `10.7 tok/s` | **`8 / 10`** | **`STRICT_YAML_OK`** | `3_cti_ate` + `9_php2shell` (listed affected `<8.2.35` versions instead of patched) |
 | **`RenegadeSec-4B-v1.0-Q4_K_M.gguf`** | **`2.74 GB`** | `12.3 tok/s` | **`8 / 10`** | `missing_fields` | `3_cti_ate` + `5_sigma_lsass_yaml` omitted one strict check field |
 
@@ -267,7 +270,7 @@ Raw transcripts and automated grades are committed in [`eval/eval_external_10_bf
 - **Fixed rules before and after the model.** [Gazani et al., 2026](https://arxiv.org/abs/2609.10707) use SIEM decoders as a deterministic first filter for a SOC assistant, and [Koutidis et al., 2026](https://arxiv.org/abs/2610.09906) check the arguments of every action that the model proposes.
 - **An empty search is not a "no".** [Tsegai et al., 2026](https://arxiv.org/abs/2610.10608) found that agents dismiss more attack alerts when their searches return nothing. So the app says when the catalog was not loaded, and separates "not in the records" from "does not exist".
 - **A citation is not a proof.** In [Liu et al., 2023](https://arxiv.org/abs/2304.09848) only 51.5% of the sentences of four search engines were fully supported by their citations. [ALCE](https://arxiv.org/abs/2305.14627) and [Trust-Align](https://arxiv.org/abs/2409.11242) measure correctness, citation and refusal separately, as the grader does here.
-- **A second model was tested and left out.** [`Kev-4B`](https://github.com/jaredpalmer/kev) gives the probability that an answer is right. Of the wrong answers of the app that the rules miss, it finds 5 of 6 in the 300 questions and the `design` set, but only 1 of 5 in the `confirm` set, and it needs a second 4B model in memory ([`eval/second_opinion.json`](./eval/second_opinion.json)).
+- **A second model was tested and left out.** [`Kev-4B`](https://github.com/jaredpalmer/kev) gives the probability that an answer is right. Of the wrong answers of the app that the rules miss, it finds 5 of 6 in the 300 questions and the `design` set, but only 2 of 6 in the `confirm` set, and it needs a second 4B model in memory ([`eval/second_opinion.json`](./eval/second_opinion.json)).
 - **ATT&CK IDs need the official list.** The best open model of [Ryan et al., 2026](https://arxiv.org/abs/2606.18166) reached a micro-F1 of 0.22 on real reports, and [ThreatPilot](https://arxiv.org/abs/2412.10872) also validates techniques against the catalog.
 
 ---

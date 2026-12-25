@@ -2,10 +2,7 @@
  "date": "2026-12-25",
  "gpu": "NVIDIA L4",
  "note": "The chat app with the real model and catalogs. Only the web page was replaced. Default settings: temperature 0, 320 new tokens, catalogs on",
- "app_sha256": {
-  "renegadesec_chat.py": "13b6a4f5e8b0e621d33933090bbfc43855bb28fa46793f111b4730be2a889ad3",
-  "verifiers.py": "585eebc9ac2bb1f0c2873888ea9a44650e2553dc139d1904436a8f047794beeb"
- },
+ "app_commit": "22d4fae5d908364d9489e0ccc83f5409641b775d",
  "header": "# RenegadeSec-4B v1.0 — CTI, Detection Engineering & AppSec Chat\nLoaded `dev101x/RenegadeSec-4B` · `1874` KEV/Flagship records (CISA KEV 2026.12.23) · `706` MITRE ATT&CK techniques (20.2) · Strict Sigma YAML & Offline Base64 UTF-16LE Decoder.",
  "messages": [
   {

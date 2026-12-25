@@ -357,7 +357,7 @@ def _discarded_text(detection: dict, query: str) -> list[str]:
         # Other modifiers, such as cased or base64, change what the value matches
         if base != "commandline" or not set(modifiers) <= {"contains", "all"} or ("all" in modifiers and len(values) > 1):
             continue
-        for value in map(str, values):
+        for value in (str(v) for v in values if not isinstance(v, (list, dict))):
             text = value.strip("*")
             anywhere = "contains" in modifiers or (value.startswith("*") and value.endswith("*"))
             if anywhere and text and text not in found and re.search(rf"(?<!\w){re.escape(text)}(?!\w)", query, re.I):
@@ -374,15 +374,19 @@ def _libraries_as_process(rule: dict) -> list[str]:
         return []
     found = set()
     pending = list(rule["detection"].values())
+    seen = set()
     while pending:
         node = pending.pop()
+        if id(node) in seen:  # a YAML alias can point to the list that contains it
+            continue
+        seen.add(id(node))
         if isinstance(node, list):
             pending += node
         elif isinstance(node, dict):
             for field, value in node.items():
                 if str(field) in ("Image", "Image|endswith"):
                     values = value if isinstance(value, list) else [value]
-                    found |= {m[1] for v in values if (m := re.fullmatch(r"[*\\]*([^\\/*]+\.dll)", str(v), re.I))}
+                    found |= {m[1] for v in values if isinstance(v, str) and (m := re.fullmatch(r"[*\\]*([^\\/*]+\.dll)", v, re.I))}
     return sorted(found)
 
 
@@ -737,7 +741,7 @@ RECORD_ID = (
     r"(?:CVE-\d{4}-\d{4,}|SIG-[A-Z0-9]{10}|LOL-[A-Z0-9._-]*[A-Z0-9]|RMM-[A-Z0-9]{10}|ART-T\d{4}(?:\.\d{3})?|"
     r"ELK-[A-Z0-9]{10}|SNT-[A-Z0-9]{10}|T\d{4}(?:\.\d{3})?|M\d{4}|(?-i:[A-Z]{2}-\d+(?:\(\d+\))?))"
 )
-RECORD_ID_RE = re.compile(rf"(?<![\w.-]){RECORD_ID}(?!\w)", re.I)
+RECORD_ID_RE = re.compile(rf"(?<![\w.-]){RECORD_ID}(?!\w|\.\d)", re.I)  # T1059.0011 is not T1059
 RECORD_HEAD_RE = re.compile(rf"^[ \t]*(?:[-*][ \t]+)?\[({RECORD_ID}(?:/{RECORD_ID})*)\]", re.I)
 CITATION_RE = re.compile(rf"\[({RECORD_ID}(?:/{RECORD_ID})*)\]", re.I)
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -776,13 +780,14 @@ def missing_records(question: str, records: str) -> list[str]:
 
 def _fields(record: str) -> dict[str, str]:
     """`key=value` fields of a record, except the ones with free text, which no answer repeats word for word."""
-    pairs = (part.partition("=") for part in record.split(" | ")[1:])
-    return {k.strip(): v.strip() for k, eq, v in pairs if eq and v.strip() and k.strip() not in ("action", "cmd", "query")}
+    pairs = (part.partition("=") for part in re.split(r" \| |\n", record)[1:])
+    return {k.strip(): v.strip() for k, eq, v in pairs if re.fullmatch(r"\s*\w+\s*", k) and v.strip() and k.strip() not in ("action", "cmd", "query")}
 
 
-def check_records(answer: str, question: str, records: str) -> tuple[list[str], list[str]]:
+def check_records(answer: str, question: str, records: str) -> tuple[list[str], list[str], list[str]]:
     """
-    Compares an answer with the supplied records. Returns the requested IDs that have a record, and the problems found.
+    Compares an answer with the supplied records. Returns the requested IDs that have a record, the problems
+    found, and the fields that several of them have and the answer gives only for some.
     It compares IDs, dates, decimal numbers and field values. It does not understand sentences, so no problems does not mean "correct".
     """
     known = split_records(records)
@@ -813,11 +818,15 @@ def check_records(answer: str, question: str, records: str) -> tuple[list[str], 
         for key, value in fields.items():
             if _words(key) in asked_words:
                 wanted.setdefault(key, []).append((rid, value))
+    partial = []
     for key, found in wanted.items():
-        # Two records can share a field when the question wants it from only one of them
-        if not any(_words(v) in said for _, value in found for v in value.split(", ")):
+        given = [rid for rid, value in found if any(_words(v) in said for v in value.split(", "))]
+        if not given:
             problems.append("does not give " + " or ".join(f"{key}={value} of {rid}" for rid, value in found))
-    return asked, problems
+        elif len(given) < len(found):
+            # Not a problem by itself: the question can want the field from only one of the records
+            partial.append(f"{key} only of {', '.join(given)}")
+    return asked, problems, partial
 
 
 def earliest_due(records: str) -> str:
@@ -833,11 +842,13 @@ def records_badge(answer: str, question: str, records: str) -> str:
     """Result of the record check as shown in the audit line of the chat. Empty when there are no records to compare."""
     if not split_records(records):
         return ""
-    asked, problems = check_records(answer, question, records)
+    asked, problems, partial = check_records(answer, question, records)
     if problems:
         badge = f" | Records: CHECK({'; '.join(problems)})"
     elif not asked:
         badge = " | Records: UNVERIFIED(the question names no record)"
     else:
-        badge = f" | Records: DATA FOUND({', '.join(asked)})"
-    return badge + (f" | Earliest dueDate: {due}" if (due := earliest_due(records)) else "")
+        badge = f" | Records: DATA FOUND({'; '.join([', '.join(asked), *partial])})"
+    # Without one of the requested records, another date could be the earliest
+    complete = set(requested_ids(question)) <= set(requested_ids(records))
+    return badge + (f" | Earliest dueDate: {due}" if complete and (due := earliest_due(records)) else "")

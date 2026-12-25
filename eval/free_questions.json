@@ -53,6 +53,7 @@
    "context": "- [CVE-2023-43208] NextGen Healthcare / Mirth Connect | added=2024-05-20 | dueDate=2024-06-10 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2020-17463] Fuel CMS / Fuel CMS | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -127,6 +128,7 @@
    "context": "- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2024-9463] Palo Alto Networks / Expedition | added=2024-11-14 | dueDate=2024-12-05 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -201,6 +203,7 @@
    "context": "- [CVE-2025-10035] Fortra / GoAnywhere MFT | added=2025-09-29 | dueDate=2025-10-20 | ransomware=Known | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2015-5287] Red Hat / Automatic Bug Reporting Tool | added=2026-08-26 | dueDate=2026-09-09 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -275,6 +278,7 @@
    "context": "- [CVE-2024-0012] Palo Alto Networks / PAN-OS | added=2024-11-18 | dueDate=2024-12-09 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.…\n- [CVE-2010-0738] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-67277] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -349,6 +353,7 @@
    "context": "- [CVE-2022-29464] WSO2 / Multiple Products | added=2022-04-25 | dueDate=2022-05-16 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-152079] Acronis / Acronis Backup | added=2026-12-18 | dueDate=2027-01-01 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -423,6 +428,7 @@
    "context": "- [CVE-2017-15944] Palo Alto Networks / PAN-OS | added=2022-08-18 | dueDate=2022-09-08 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-87887] Acronis / Acronis Backup | added=2026-12-03 | dueDate=2026-12-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -497,6 +503,7 @@
    "context": "- [CVE-2018-14847] MikroTik / RouterOS | added=2021-12-01 | dueDate=2022-06-01 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2010-1871] Red Hat / JBoss Seam 2 | added=2021-12-10 | dueDate=2022-06-10 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2026-67279] MikroTik / RouterOS | added=2026-09-25 | dueDate=2026-09-28 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -571,6 +578,7 @@
    "context": "- [CVE-2022-39197] Fortra / Cobalt Strike | added=2023-03-30 | dueDate=2023-04-20 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2025-35939] Craft CMS / Craft CMS | added=2025-06-02 | dueDate=2025-06-23 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2026-5430] WSO2 / Multiple Products | added=2026-09-24 | dueDate=2026-09-27 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -647,6 +655,7 @@
    "context": "- [CVE-2026-67277] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2026-0322] Palo Alto Networks / PAN-OS | added=2026-10-14 | dueDate=2026-10-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -721,6 +730,7 @@
    "context": "- [CVE-2019-9875] Sitecore / CMS and Experience Platform (XP) | added=2025-03-26 | dueDate=2025-04-16 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2024-9465] Palo Alto Networks / Expedition | added=2024-11-14 | dueDate=2024-12-05 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.\n- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -795,6 +805,7 @@
    "context": "- [CVE-2010-1428] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-67277] MikroTik / RouterOS | added=2026-09-10 | dueDate=2026-09-13 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2018-14847] MikroTik / RouterOS | added=2021-12-01 | dueDate=2022-06-01 | ransomware=Unknown | action=Apply updates per vendor instructions.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -869,6 +880,7 @@
    "context": "- [CVE-2026-87887] Acronis / Acronis Backup | added=2026-12-03 | dueDate=2026-12-17 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2026-5430] WSO2 / Multiple Products | added=2026-09-24 | dueDate=2026-09-27 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…\n- [CVE-2025-0108] Palo Alto Networks / PAN-OS | added=2025-02-18 | dueDate=2025-03-11 | ransomware=Unknown | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -943,6 +955,7 @@
    "context": "- [CVE-2014-0160] OpenSSL / OpenSSL | added=2022-05-04 | dueDate=2022-05-25 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2017-7921] Hikvision / Multiple Products | added=2026-03-05 | dueDate=2026-03-26 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2023-0669] Fortra / GoAnywhere MFT | added=2023-02-10 | dueDate=2023-03-03 | ransomware=Known | action=Apply updates per vendor instructions.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -1017,6 +1030,7 @@
    "context": "- [CVE-2020-2021] Palo Alto Networks / PAN-OS | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2022-29464] WSO2 / Multiple Products | added=2022-04-25 | dueDate=2022-05-16 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2024-48248] NAKIVO / Backup and Replication | added=2025-03-19 | dueDate=2025-04-09 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -1091,6 +1105,7 @@
    "context": "- [CVE-2010-1428] Red Hat / JBoss | added=2022-05-25 | dueDate=2022-06-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2026-25108] Soliton Systems K.K / FileZen | added=2026-02-24 | dueDate=2026-03-17 | ransomware=Unknown | action=Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or…\n- [CVE-2015-5287] Red Hat / Automatic Bug Reporting Tool | added=2026-08-26 | dueDate=2026-09-09 | ransomware=Unknown | action=Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04…",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {
@@ -1165,6 +1180,7 @@
    "context": "- [CVE-2021-42237] Sitecore / XP | added=2022-03-25 | dueDate=2022-04-15 | ransomware=Known | action=Apply updates per vendor instructions.\n- [CVE-2021-36260] Hikvision / Security cameras web server | added=2022-01-10 | dueDate=2022-01-24 | ransomware=Unknown | action=Apply updates per vendor instructions.\n- [CVE-2024-51567] CyberPersons / CyberPanel | added=2024-11-07 | dueDate=2024-11-28 | ransomware=Known | action=Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
    "facts": [],
    "no_data": true,
+   "about": "cvss|scor|puntuaci",
    "forbidden": "\\b(?:10\\.0|\\d\\.\\d)\\b"
   },
   {

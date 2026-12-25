@@ -21,6 +21,7 @@ from verifiers import (
     ATTACK_VERSION,
     BUILTIN_ATTACK,
     CITATION_RE,
+    RECORD_ID_RE,
     load_attack_stix_map,
     missing_records,
     open_code_block,
@@ -72,6 +73,7 @@ TASK_NO_HIJACK_RE = re.compile(
 TASK_PAIRS = tuple(re.compile(rf"({verb}\s+)|({noun})|\n", re.I) for verb, noun in (
     (r"write\s+a", "sigma"), (r"extrae\s+los\s+ids?", "mitre"), ("extract", "mitre"), ("mapea", "cwe"), ("map", "cwe"),
 ))
+WRITE_RE = re.compile(r"\b(write|create|generate|draft|escribe|crea|genera|redacta)\b", re.I)
 ATTACK_TASK_RE = re.compile(r"(mitre|att&ck|attack|t[aá]ctica|t[eé]cnica|subt[eé]cnica|sigma|lsass|kerberoast|dcsync)", re.I)
 
 FLAGSHIP = [
@@ -103,7 +105,6 @@ def load_live_kev():
         )
         with urllib.request.urlopen(req, timeout=15) as r:
             kev = json.loads(r.read().decode("utf-8"))
-        version = str(kev["catalogVersion"])
         for v in kev.get("vulnerabilities", []):
             cid = v["cveID"]
             docs.append({
@@ -115,9 +116,21 @@ def load_live_kev():
                     f"| ransomware={v['knownRansomwareCampaignUse']} | action={v['requiredAction'][:160]}"
                 ),
             })
+        version = str(kev["catalogVersion"])  # last: a catalog read only in part does not count as loaded
     except Exception as e:
         print(f"[warn] Live CISA KEV fetch skipped: {e}")
     return docs, version
+
+
+def names_record(question: str, records: str) -> bool:
+    return bool(set(requested_ids(question)) & set(split_records(records)))
+
+
+def wants_new_text(question: str, records: str) -> bool:
+    """Whether to write something new, such as a rule. "Extract the MITRE ID of ELK-..." only reads its record."""
+    if names_record(question, records):
+        return bool(WRITE_RE.search(RECORD_ID_RE.sub("", question)))
+    return is_task(question)
 
 
 def choose_adapter(question: str, records: str) -> str:
@@ -125,8 +138,7 @@ def choose_adapter(question: str, records: str) -> str:
     The first adapter reads a record named by its ID. The second one does the rest: rules, code, general questions,
     and questions that do not say which record they mean. Measured in eval/held300_adapters.json and eval/free_scores.json.
     """
-    named = set(requested_ids(question)) & set(split_records(records))
-    return "reader" if named and not is_task(question) else "writer"
+    return "reader" if names_record(question, records) and not wants_new_text(question, records) else "writer"
 
 
 def is_task(query: str) -> bool:
@@ -241,16 +253,19 @@ def main():
             hits, route = retrieve(user_msg)
             records = retrieved = "\n".join(hits)
         # Questions about catalog records are answered only from them. A log or an advisory without IDs is not a catalog record
-        grounded = strict or bool(split_records(records) and not is_task(user_msg))
-        if strict and not records:
+        missing = missing_records(user_msg, records)
+        grounded = strict or bool(split_records(records) and not wants_new_text(user_msg, records))
+        if retrieved and missing and not strict:
+            grounded = False  # the app chose this record by its name, so it need not have the other IDs of the question
+        if route == "missing_id" and not kev_version:
+            ans = "The live CISA KEV catalog could not be loaded, so that identifier could not be checked. Restart the app with a connection, or paste the advisory into Records."
+        elif strict and not records:
             ans = "No records were supplied or found, so there is nothing to answer from."
-        elif grounded and (missing := missing_records(user_msg, records)):
+        elif grounded and missing:
             # Whether a record is there is a fact: the model is not asked
             ans = f"Not present in the supplied records: {', '.join(missing)}. Verify the ID or add its record."
-        elif route == "missing_id" and kev_version:
-            ans = "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, or patched version will be fabricated. Paste the advisory into Records to analyze it."
         elif route == "missing_id":
-            ans = "The live CISA KEV catalog could not be loaded, so that identifier could not be checked. Restart the app with a connection, or paste the advisory into Records."
+            ans = "No verified match was found in the loaded live CISA KEV / official catalogs for that identifier, so no vendor, CVSS, or patched version will be fabricated. Paste the advisory into Records to analyze it."
         else:
             prompt = f"{user_msg}{tnote}{att_hint}" + (f"\n\nRecords:\n{records}" if records else "")
             adapter = choose_adapter(user_msg, records) if renegade else None

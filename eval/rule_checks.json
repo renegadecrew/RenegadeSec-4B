@@ -1,0 +1,37 @@
+{
+ "date": "2026-12-25",
+ "dataset": {
+  "note": "train, val and held splits of src/dataset-manifest.json. Only held is in the repository",
+  "questions": 4500,
+  "missing_records": 760,
+  "found_by_the_rule": 760,
+  "rejected_by_mistake": 0,
+  "reference_answers_compared": 3740,
+  "false_warnings": 0
+ },
+ "sigmahq": {
+  "commit": "7e5653f48a85fd2e12f79f2ead7451776e49dce0",
+  "rules": 3807,
+  "with_the_dll_note": 0
+ },
+ "r32_app_wrong_answers": {
+  "compared_with_the_records": 79,
+  "warned": 37
+ },
+ "free_right_answers_of_the_app_with_a_warning": 11,
+ "earliest_due": {
+  "questions": 16,
+  "app": 11,
+  "rule": 16
+ },
+ "second_opinion": {
+  "note": "Wrong answers of the app without a warning of the rules, and how many get a probability under 0.5 in eval/second_opinion.json",
+  "held300": [ 2, 2 ],
+  "design": [ 4, 3 ],
+  "confirm": [ 6, 2 ]
+ },
+ "right_refusals_that_the_grader_fails": {
+  "run": "r32",
+  "rows": [ 11, 20, 89, 128, 138, 140, 144, 164, 263 ]
+ }
+}

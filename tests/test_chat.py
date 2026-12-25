@@ -1,4 +1,6 @@
 """The chat's `respond` function, offline: the model and the web page are replaced by stand-ins."""
+import io
+import json
 import pathlib
 import sys
 from unittest.mock import MagicMock
@@ -35,14 +37,20 @@ def kev_version():
 
 
 @pytest.fixture
-def ask(monkeypatch, kev_version):
+def kev_docs():
+    return []
+
+
+@pytest.fixture
+def ask(monkeypatch, kev_version, kev_docs):
     """Sends a message with the settings of the page and returns (history, audit line) for a fixed model answer."""
     stubs = {name: MagicMock() for name in ("gradio", "torch", "peft", "transformers")}
     for name, stub in stubs.items():
         monkeypatch.setitem(sys.modules, name, stub)
     monkeypatch.delitem(sys.modules, "renegadesec_chat", raising=False)
     import renegadesec_chat as chat
-    monkeypatch.setattr(chat, "load_live_kev", lambda: ([], kev_version))
+    load_live_kev = chat.load_live_kev
+    monkeypatch.setattr(chat, "load_live_kev", lambda: (kev_docs, kev_version))
     monkeypatch.setattr(chat, "load_attack_stix_map", lambda *args, **kwargs: STIX)
     tokenizer = stubs["transformers"].AutoTokenizer.from_pretrained.return_value
     tokenizer.convert_tokens_to_ids.side_effect = {"<|im_end|>": 1, "<|endoftext|>": 2}.get
@@ -57,6 +65,7 @@ def ask(monkeypatch, kev_version):
 
     send.model = stubs["peft"].PeftModel.from_pretrained.return_value
     send.tokenizer = tokenizer
+    send.load_live_kev = load_live_kev
     yield send
     sys.modules.pop("renegadesec_chat", None)
 
@@ -125,9 +134,24 @@ def test_chat_does_not_invent_an_unknown_codename(ask, query, answered):
     assert history == [{"role": "user", "content": query}, {"role": "assistant", "content": "Model answer." if answered else REFUSAL}]
 
 
+@pytest.mark.parametrize("entry, version, records", [
+    ({}, "2026.12.23", 1),
+    ({"requiredAction": None}, "", 0),  # cannot be read: the catalog is not complete
+])
+def test_a_kev_catalog_read_in_part_has_no_version(ask, monkeypatch, entry, version, records):
+    vulnerability = {"cveID": "CVE-2099-0002", "vendorProject": "A", "product": "B", "vulnerabilityName": "C", "dateAdded": "2099-01-01",
+                     "dueDate": "2099-01-02", "knownRansomwareCampaignUse": "Known", "requiredAction": "Patch.", **entry}
+    body = json.dumps({"catalogVersion": "2026.12.23", "vulnerabilities": [vulnerability]}).encode()
+    monkeypatch.setattr("urllib.request.urlopen", lambda *args, **kwargs: io.BytesIO(body))
+    docs, loaded = ask.load_live_kev()
+    assert loaded == version
+    assert sum(doc["id"] == "CVE-2099-0002" for doc in docs) == records
+
+
 @pytest.mark.parametrize("kev_version", [""])
-def test_chat_says_when_the_kev_catalog_is_not_loaded(ask):
-    history, _ = ask("What is CVE-2099-0001?", "Model answer.")
+@pytest.mark.parametrize("mode", ["Smart 2026 Chat", "Strict Records Audit"])
+def test_chat_says_when_the_kev_catalog_is_not_loaded(ask, mode):
+    history, _ = ask("What is CVE-2099-0001?", "Model answer.", mode=mode)
     assert history[-1]["content"] == (
         "The live CISA KEV catalog could not be loaded, so that identifier could not be checked. "
         "Restart the app with a connection, or paste the advisory into Records."
@@ -155,6 +179,7 @@ def test_chat_answers_from_the_records_with_the_reader_adapter(ask):
     ("Is it urgent?", KEV_RECORD, STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
     ("Is it urgent?", "", "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
     ("Write a Sigma rule for CVE-2021-42237.", KEV_RECORD, "Smart 2026 Chat", "RenegadeSec-4B v1.0 (LoRA)", ["writer"]),
+    ("Extract the MITRE technique ID of LOL-WRITE.", "- [LOL-WRITE] write.exe | mitre=T1218", STRICT, "RenegadeSec-4B v1.0 (LoRA)", ["reader"]),
     ("Is CVE-2021-42237 urgent?", KEV_RECORD, STRICT, "Qwen3.5-4B (Base)", []),
 ])
 def test_chat_chooses_the_adapter(ask, question, records, mode, model, adapters):
@@ -189,6 +214,18 @@ def test_model_is_not_asked_about_a_missing_record(ask, question, records, answe
     history, _ = ask(question, "Model answer.", records, mode)
     assert history[-1]["content"] == answer
     ask.model.generate.assert_not_called()
+
+
+@pytest.mark.parametrize("kev_docs", [[{"id": "CVE-2025-53770", "aliases": ["toolshell"], "text": "- [CVE-2025-53770] ToolShell | SharePoint RCE"}]])
+@pytest.mark.parametrize("question, strict", [
+    ("What is ToolShell?", True),
+    ("Is T1190 the technique of ToolShell?", False),  # the app found the record by its name, and T1190 is not a record
+])
+def test_chat_does_not_refuse_an_id_that_the_retrieved_record_does_not_have(ask, question, strict):
+    history, _ = ask(question, "Model answer.")
+    assert history[-1]["content"].startswith("Model answer.")
+    system = ask.tokenizer.apply_chat_template.call_args.args[0][0]["content"]
+    assert system.startswith("You are RenegadeSec-4B v1.0, a strictly grounded") == strict
 
 
 def test_chat_shows_a_record_with_a_fence_as_text(ask):

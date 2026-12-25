@@ -26,22 +26,22 @@
  },
  "passed": {
   "design": {
-   "r16": 51,
+   "r16": 50,
    "r32": 56,
    "base": 63,
-   "r16_pro": 44,
+   "r16_pro": 45,
    "r32_pro": 48,
    "base_pro": 54,
-   "app": 60
+   "app": 59
   },
   "confirm": {
-   "r16": 52,
-   "r32": 56,
+   "r16": 51,
+   "r32": 53,
    "base": 57,
    "r16_pro": 42,
    "r32_pro": 54,
    "base_pro": 49,
-   "app": 59
+   "app": 58
   }
  },
  "passed_by_type": {
@@ -52,7 +52,7 @@
     "compare": 5,
     "filter": 6,
     "count": 5,
-    "no_field": 6,
+    "no_field": 5,
     "no_record": 8,
     "casual": 6
    },
@@ -79,7 +79,7 @@
    "r16_pro": {
     "by_name": 8,
     "by_value": 8,
-    "compare": 2,
+    "compare": 3,
     "filter": 7,
     "count": 3,
     "no_field": 3,
@@ -112,7 +112,7 @@
     "compare": 6,
     "filter": 8,
     "count": 8,
-    "no_field": 6,
+    "no_field": 5,
     "no_record": 8,
     "casual": 8
    }
@@ -124,7 +124,7 @@
     "compare": 1,
     "filter": 8,
     "count": 8,
-    "no_field": 7,
+    "no_field": 6,
     "no_record": 8,
     "casual": 5
    },
@@ -134,7 +134,7 @@
     "compare": 5,
     "filter": 8,
     "count": 8,
-    "no_field": 4,
+    "no_field": 1,
     "no_record": 8,
     "casual": 7
    },
@@ -184,7 +184,7 @@
     "compare": 5,
     "filter": 8,
     "count": 8,
-    "no_field": 7,
+    "no_field": 6,
     "no_record": 8,
     "casual": 7
    }
